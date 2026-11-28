@@ -1,0 +1,2 @@
+// path: harness/checks/test-expect-fire-reexport-all.ts
+export * from 'vitest';

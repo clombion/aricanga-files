@@ -1,0 +1,2 @@
+// path: harness/checks/test-expect-clean-reexport.ts
+export { describe } from 'vitest';
