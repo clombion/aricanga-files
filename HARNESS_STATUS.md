@@ -58,6 +58,7 @@ Whether this project implements each check of [harness.md](harness.md). A status
 | retired-packages | No module imports a retired package and no manifest depends on one | implemented | `harness/checks/retired-packages.test.ts` | | |
 | scan-sets | Every held file is reached by every tool's scan set | implemented | `harness/checks/scan-sets.test.ts` | | |
 | skips | Every skip is listed with its reason | implemented | `harness/checks/skips.test.ts` | | |
+| spawns | No module of the harness but tools.ts runs a locked binary | implemented | `harness/checks/tools.test.ts`, `harness/checks/spawns.scan.ts` | | |
 | staged-checks | The commit and push hooks check exactly what is committed, in a worktree of their own | planned | | | the hooks run on the working tree today |
 | structure | No module is both `.ts` and `.tsx`, and no build output is committed | implemented | `harness/checks/structure.test.ts` | | |
 | stylesheets | Every stylesheet passes stylelint, reads raw values through tokens, and every class and property is used | implemented | `harness/checks/stylesheets.test.ts` | | |

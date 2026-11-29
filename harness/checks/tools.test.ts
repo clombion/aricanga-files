@@ -1,8 +1,9 @@
 /**
+ * No module of the harness's code but tools.ts runs a locked binary itself (`spawns.scan.ts`).
+ *
  * A tool run that does not finish is refused, naming the command and how it ended; a run that keeps
- * how it ended does so for each command of several at once, each in an environment untied from this
- * run, as every run through tools.ts is; and no module of the harness's code but tools.ts runs a
- * locked binary itself (`spawns.scan.ts`).
+ * how it ended does so for each command of several at once, run at once, each in an environment
+ * untied from this run whatever it is handed, as every run through tools.ts is.
  */
 
 import { Project, ToolError, finished, outcomeOf, outcomesOf } from '#lib/tools.ts';
@@ -11,6 +12,8 @@ import { repoSpawns, spawnsIn } from './spawns.scan.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
 import { isEmpty } from '#lib/lists.ts';
+
+const HARNESS_ID = 'spawns';
 
 describe('a tool run', () => {
   test('that does not start is refused, naming the command', async ({ expect }) => {
@@ -142,3 +145,5 @@ describe('the spawn check', () => {
     ]);
   });
 });
+
+export { HARNESS_ID };

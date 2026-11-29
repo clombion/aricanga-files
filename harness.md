@@ -9,9 +9,11 @@ records, for every check below, whether this project implements it.
 `pnpm run check` is the gate and writes no file; `pnpm run fix` applies the fixers and writes the
 generated blocks of the docs. Every task and hook command is a form of the task grammar
 (`harness/lib/task-grammar.ts`): `pnpm run <task>`, a locked binary, `node <script>`,
-`pnpm install` with flags alone or, until the POC is deleted, `bash <POC script>`, joined by `&&`, `||`, `;` or
-`|` and on one line (a line break is refused); a hook runs a tool through a task (`pnpm run commitlint`). A computed-config tool names its
-configuration module (`-c`, `--config`). `pnpm run fix` writes this table from `package.json`.
+`pnpm install` with flags alone or, until the POC is deleted, `bash <POC script>`, joined by `&&`,
+`||`, `;` or `|` and on one line (a line break is refused); a hook runs a tool through a task
+(`pnpm run commitlint`). A computed-config tool names its configuration module (`-c`, `--config`),
+but in the POC's two Vitest discovery tasks (`test:unit`, `test:unit:watch`), tolerated until #58
+step 3. `pnpm run fix` writes this table from `package.json`.
 
 <!-- generated: tasks -->
 | Command | Runs |
@@ -73,6 +75,7 @@ list.
 - `retired-packages` (`harness/checks/retired-packages.test.ts`): No file of the workspace imports a retired package, and no manifest depends on one.
 - `scan-sets` (`harness/checks/scan-sets.test.ts`): The file listing is over its floor, and every held TypeScript file is reached by every tool's scan set.
 - `skips` (`harness/checks/skips.test.ts`): Every skip in the tests is listed with its reason, so a test cannot stop running unnoticed.
+- `spawns` (`harness/checks/tools.test.ts`): No module of the harness's code but tools.ts runs a locked binary itself (`spawns.scan.ts`).
 - `structure` (`harness/checks/structure.test.ts`): No module is both `.ts` and `.tsx`, and no build output is committed under the held roots.
 - `stylesheets` (`harness/checks/stylesheets.test.ts`): Every stylesheet passes stylelint, reads raw values only through design tokens, and every class and custom property it names is used.
 - `suppressions` (`harness/checks/suppressions.test.ts`): Every suppression names its rule, a tool that checks the file, and its reason, and each is counted.
