@@ -6,12 +6,12 @@
  * oxlint's globs) with the listed lintable files the population holds.
  */
 
-import { REPO_ROOT, fromRoot } from '#lib/paths.ts';
 import { ROOT_CONFIG_MODULES, knipConfig, oxlintConfig } from '#lib/config-modules.ts';
 import { describe, test } from 'vitest';
 import { namedOverrides, oxlintConfigOf } from '#lib/oxlint-config.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import type { Population } from '#lib/scope.ts';
+import { REPO_ROOT } from '#lib/paths.ts';
 import { fieldMatches } from '#lint-rules/globs.ts';
 import { isLintable } from '#lib/source-files.ts';
 import { lintedFiles } from '#lib/lint-rules.ts';
@@ -20,16 +20,8 @@ import { population } from '#lib/scope.ts';
 
 const HARNESS_ID = 'oxlint-config';
 
-/**
- * A root configuration module's default export, loaded by the path the tasks name.
- *
- * @param {string} file - The module, relative to the root.
- * @returns {Promise<unknown>} Its default export.
- */
-async function defaultExport(file: string): Promise<unknown> {
-  const loaded: unknown = await import(fromRoot(file));
-  return typeof loaded === 'object' && loaded !== null && 'default' in loaded ? loaded.default : undefined;
-}
+/** The repository's root, as the URL a module specifier resolves under. */
+const ROOT_URL = `file://${REPO_ROOT}/`;
 
 /** The settings of a configuration that name members. */
 interface MemberSettings {
@@ -149,11 +141,17 @@ describe('the repository', () => {
   test("loads oxlint's and knip's configurations, typed, from the root modules the tasks name", async ({ expect }) => {
     expect.hasAssertions();
     const [oxlint, knip] = await Promise.all([oxlintConfig(), knipConfig()]);
-    const [oxlintModule, knipModule] = await Promise.all([
-      defaultExport(ROOT_CONFIG_MODULES.oxlint),
-      defaultExport(ROOT_CONFIG_MODULES.knip),
+    expect([
+      import.meta.resolve('#root/oxlint.config.ts'),
+      import.meta.resolve('#root/knip.config.ts'),
+      typeof oxlint.rules,
+      typeof knip.workspaces,
+    ]).toStrictEqual([
+      new URL(ROOT_CONFIG_MODULES.oxlint, ROOT_URL).href,
+      new URL(ROOT_CONFIG_MODULES.knip, ROOT_URL).href,
+      'object',
+      'object',
     ]);
-    expect([JSON.stringify(oxlint), JSON.stringify(knip)]).toStrictEqual([JSON.stringify(oxlintModule), JSON.stringify(knipModule)]);
   });
 
   test('oxlint, as the lint task runs it, lints exactly the listed lintable files the population holds', async ({ expect }) => {

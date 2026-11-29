@@ -108,6 +108,9 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
   ["commands handed to process.ts' run, unread", "import { run as start } from './process.ts';\nawait start(argv, OPTIONS);\n", true],
   ['process.ts imported dynamically', "const { run } = await import('#lib/process.ts');\nawait run(['git', 'status'], OPTIONS);\n", true],
+  ['a module imported by a name', 'export const later = async (s: string): Promise<unknown> => import(s);\n', true],
+  ['a module imported by a joined path', "export const later = async (): Promise<unknown> => import('./' + 'process.ts');\n", true],
+  ['a module imported by a literal', "export const later = async (): Promise<unknown> => import('#lib/paths.ts');\n", false],
   ['a locked binary wrapped by pnpm exec', "await finished(['pnpm', 'exec', 'oxlint'], { cwd: '.' });\n", true],
   ['a locked binary wrapped by npx', "await finished(['npx', 'knip'], { cwd: '.' });\n", true],
   [

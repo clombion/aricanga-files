@@ -8,7 +8,9 @@
  * `npx`, `node` of an installed entry, an absolute path), as in a task; and a command handed to
  * process.ts' `run` whose first word is no literal, which may be any binary, resolved or not; and a
  * dynamic `import()` of process.ts, which hands its runner over where the lint's refusal of an import
- * of `run` (`import-boundaries.ts`) does not read.
+ * of `run` (`import-boundaries.ts`) does not read, or of a specifier that is no literal (a name, a
+ * joined path), which may be process.ts: in the harness's code an `import()` names its module by a
+ * literal, as the whole chain holds a production module's (`chain-forms.ts`).
  */
 
 import type { CallExpression, Node, SourceFile } from 'typescript/unstable/ast';
@@ -52,6 +54,9 @@ const PROCESS = new Accepted(['./process.ts', '#lib/process.ts']);
 
 /** A `.bin` path, written whole or a part joined: a string that is a path, absolute or not, holding a `.bin` directory. */
 const BIN_PATH = /^\/?(?:[\w@.-]+\/)*\.bin(?:\/[\w@.-]+)*$/u;
+
+/** The index of an `import()`'s specifier among its arguments. */
+const FIRST_ARGUMENT = 0;
 
 /** The difference between TypeScript's 0-based lines and a reader's 1-based ones. */
 const LINE_BASE = 1;
@@ -113,14 +118,23 @@ function importsOf(file: SourceFile, module: string): readonly string[] {
 }
 
 /**
- * Whether a call is a dynamic `import()` of process.ts, by any specifier naming it.
+ * What a dynamic `import()` hands over that the lint does not read: process.ts, by any specifier
+ * naming it, or a module the scan cannot name, its specifier no literal; undefined for any other call.
  *
  * @param {CallExpression} call - The call.
- * @returns {boolean} Whether it is.
+ * @returns {string | undefined} The problem, or undefined.
  */
-function importsProcess(call: CallExpression): boolean {
-  const [specifier] = call.arguments;
-  return call.expression.kind === SyntaxKind.ImportKeyword && literal(specifier)?.split('/').at(-LINE_BASE) === PROCESS_FILE;
+function importProblem(call: CallExpression): string | undefined {
+  if (call.expression.kind !== SyntaxKind.ImportKeyword) {
+    return undefined;
+  }
+  const specifier = literal(call.arguments[FIRST_ARGUMENT]);
+  if (specifier === undefined) {
+    return 'imports a module by a specifier that is no literal, which may be process.ts: name the module by a literal';
+  }
+  return specifier.split('/').at(-LINE_BASE) === PROCESS_FILE
+    ? 'imports process.ts dynamically: run a command through tools.ts'
+    : undefined;
 }
 
 /**
@@ -146,10 +160,7 @@ function spawnsIn(path: string, text: string, bins: ReadonlySet<string>): readon
     if (!isCallExpression(node)) {
       return [];
     }
-    if (importsProcess(node)) {
-      return [`${path}:${lineOf(node.expression.end)}: imports process.ts dynamically: run a command through tools.ts`];
-    }
-    const problem = callProblem(node, reading);
+    const problem = importProblem(node) ?? callProblem(node, reading);
     return problem === undefined ? [] : [`${path}:${lineOf(node.expression.end)}: ${problem}`];
   });
 }
