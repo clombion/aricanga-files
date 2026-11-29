@@ -26,20 +26,6 @@ const SUFFIXES = new Accepted([
   '.txt',
 ]);
 const SHELL_FENCES = new Accepted(['sh', 'bash', 'shell', 'console', 'zsh']);
-/** The locked tools a shell fence must run through `pnpm exec` or `pnpm run`. */
-const LOCKED_TOOLS = new Accepted([
-  'oxlint',
-  'oxfmt',
-  'tsc',
-  'vitest',
-  'playwright',
-  'knip',
-  'jscpd',
-  'stylelint',
-  'lefthook',
-  'commitlint',
-  'vite',
-]);
 const UNLOCKED_RUNNERS = new Accepted(['npx', 'pnpx', 'bunx', 'dlx']);
 const DECISIONS = 'docs/roadmap/decisions/';
 const ADR = /\bADR-(?<number>\d{4})\b/gu;
@@ -257,29 +243,31 @@ function adrProblems(line: Prose, files: readonly string[]): readonly Unresolved
 }
 
 /**
- * Whether a shell line runs a locked tool bare or through an unlocked runner.
+ * Whether a shell line runs a locked binary bare or a tool through an unlocked runner.
  *
  * @param {string} line - A line of a shell fence.
+ * @param {ReadonlySet<string>} locked - The locked binaries (`lockedBinaries`), each a fence runs through pnpm.
  * @returns {boolean} Whether the line breaks the rule.
  */
-function runsUnlocked(line: string): boolean {
+function runsUnlocked(line: string, locked: ReadonlySet<string>): boolean {
   const [first = '', second = ''] = line.trim().replace(/^\$ /u, '').split(/\s+/u);
-  return LOCKED_TOOLS.has(first) || UNLOCKED_RUNNERS.has(first) || (first === 'pnpm' && second === 'dlx');
+  return locked.has(first) || UNLOCKED_RUNNERS.has(first) || (first === 'pnpm' && second === 'dlx');
 }
 
 /**
  * Each locked tool in a shell fence run bare or through an unlocked runner.
  *
  * @param {Doc} doc - The doc.
+ * @param {ReadonlySet<string>} locked - The locked binaries (`lockedBinaries`).
  * @returns {readonly Unresolved[]} One problem per offending line.
  */
-function fenceProblems(doc: Doc): readonly Unresolved[] {
+function fenceProblems(doc: Doc, locked: ReadonlySet<string>): readonly Unresolved[] {
   const found: Unresolved[] = [];
   for (const fence of doc.fences()) {
     const [language = ''] = fence.info.split(' ');
     if (SHELL_FENCES.has(language)) {
       for (const [offset, line] of fence.lines.entries()) {
-        if (runsUnlocked(line)) {
+        if (runsUnlocked(line, locked)) {
           found.push({
             line: fence.line + offset + FIRST_LINE_OFFSET,
             path: doc.path,

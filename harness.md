@@ -90,8 +90,9 @@ list.
 - **Holds:** a relative link names a listed file or directory and its anchor a heading of that
   file; a backticked path names a listed file or directory (from the root, from the doc's folder,
   or as the tail of a listed path), an installed `node_modules/` path or package; `pnpm run <task>`
-  names a root script; `ADR-NNNN` names a decision record; a shell fence runs a locked tool through
-  `pnpm exec` or `pnpm run`.
+  names a root script; `ADR-NNNN` names a decision record; a shell fence runs a locked tool (each
+  binary the root manifest's dependencies install, `lockedBinaries`) through `pnpm exec` or
+  `pnpm run`.
 - **Owner:** `harness/lib/docs.ts` reads current text; `harness/checks/doc-references.test.ts`
   resolves it.
 - **Write it:** reference what exists. A reference written before its target exists is an entry

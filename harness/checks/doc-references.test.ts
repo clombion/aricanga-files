@@ -24,10 +24,10 @@ import { Doc, currentSpans, currentText, markdownDocs } from '#lib/docs.ts';
 import { adrProblems, fenceProblems, key, linkProblems, spanProblems } from './doc-references.resolve.ts';
 import { describe, test } from 'vitest';
 import { installedPaths, oxlintRuleIds, quotedValues } from './doc-references.installed.ts';
+import { lockedBinaries, repoTasks } from '#lib/repo-tasks.ts';
 import { PopulationError } from '#lib/workspace.ts';
 import type { Resolver } from './doc-references.resolve.ts';
 import { packagesNamed } from './doc-references.packages.ts';
-import { repoTasks } from '#lib/repo-tasks.ts';
 import { tracked } from '#lib/source-files.ts';
 
 const HARNESS_ID = 'doc-references';
@@ -84,8 +84,8 @@ describe('the repository', () => {
 
   test('every locked tool in a shell fence runs through pnpm', async ({ expect }) => {
     expect.hasAssertions();
-    const docs = await markdownDocs();
-    const found = docs.flatMap((doc) => fenceProblems(doc));
+    const [docs, locked] = await Promise.all([markdownDocs(), lockedBinaries()]);
+    const found = docs.flatMap((doc) => fenceProblems(doc, locked));
     expect(found).toStrictEqual([]);
   });
 });
@@ -197,13 +197,27 @@ describe('the ADR check', () => {
 });
 
 describe('the fence check', () => {
-  test('sees each bare or unlocked tool and lets pnpm and other fences through', ({ expect }) => {
+  test('sees each bare or unlocked tool and lets pnpm and other fences through', async ({ expect }) => {
     expect.hasAssertions();
     const doc = new Doc(
       'docs/planted.md',
       '```sh\noxlint\n$ vitest run\nnpx knip\npnpm dlx jscpd\npnpm exec oxlint\npnpm run check\ngit status\n```\n\n```ts\nconst tsc = 1;\n```\n',
     );
-    expect(fenceProblems(doc).map((problem) => problem.reference)).toStrictEqual(['oxlint', '$ vitest run', 'npx knip', 'pnpm dlx jscpd']);
+    const locked = await lockedBinaries();
+    expect(fenceProblems(doc, locked).map((problem) => problem.reference)).toStrictEqual([
+      'oxlint',
+      '$ vitest run',
+      'npx knip',
+      'pnpm dlx jscpd',
+    ]);
+  });
+
+  test('refuses every locked binary run bare, each read from the root manifest, and no other word', async ({ expect }) => {
+    expect.hasAssertions();
+    const locked = await lockedBinaries();
+    const words = [...locked, 'git', 'esbuild'];
+    const doc = new Doc('docs/planted.md', `\`\`\`sh\n${words.map((word) => `${word} --help`).join('\n')}\n\`\`\`\n`);
+    expect(fenceProblems(doc, locked).map((problem) => problem.reference)).toStrictEqual([...locked].map((word) => `${word} --help`));
   });
 });
 
