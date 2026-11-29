@@ -129,6 +129,11 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ['a locked binary by a path of its own to finished', "await finished(['/opt/tools/tsc', '--noEmit'], { cwd: '.' });\n", true],
   ["a locked binary by name to a project's run", "await project.run(SUCCEEDS, 'vitest', 'run');\n", true],
   ["a locked binary by name to a project's run with input", "await project.runWithInput(SUCCEEDS, 'input', 'vitest', 'run');\n", true],
+  [
+    "a locked binary by name to a project's run with an input it is handed",
+    "await project.runWithInput(SUCCEEDS, input, 'vitest');\n",
+    true,
+  ],
   ['a locked binary by name to whole', "await whole(['knip'], { cwd: '.', expected: SUCCEEDS });\n", true],
   ["a command that is no locked binary, to a project's run", "await project.run(SUCCEEDS, 'git', 'init');\n", false],
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
@@ -136,6 +141,11 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ['process.ts imported dynamically', "const { run } = await import('#lib/process.ts');\nawait run(['git', 'status'], OPTIONS);\n", true],
   ['a module imported by a name', 'export const later = async (s: string): Promise<unknown> => import(s);\n', true],
   ['a module imported by a joined path', "export const later = async (): Promise<unknown> => import('./' + 'process.ts');\n", true],
+  [
+    'a module imported by a substituted template',
+    `export const later = async (x: string): Promise<unknown> => import(\`./${SUBSTITUTION}{x}.ts\`);\n`,
+    true,
+  ],
   ['a module imported by a literal', "export const later = async (): Promise<unknown> => import('#lib/paths.ts');\n", false],
   ['a locked binary wrapped by pnpm exec', "await finished(['pnpm', 'exec', 'oxlint'], { cwd: '.' });\n", true],
   ['a locked binary wrapped by npx', "await finished(['npx', 'knip'], { cwd: '.' });\n", true],

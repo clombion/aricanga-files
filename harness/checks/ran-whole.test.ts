@@ -164,12 +164,14 @@ describe("the planted Vitest runs' readings", () => {
       refusal(VITEST_SUMMARY, EXIT_FINDINGS, '      Tests  2 passed (2)'),
       refusal(VITEST_SUMMARY, EXIT_FINDINGS, '      Tests  1 failed | 1 passed (2)'),
       refusal(VITEST_SUMMARY, EXIT_CLEAN, '      Tests  2 passed (2)'),
+      refusal(VITEST_SUMMARY, EXIT_CLEAN, '      Tests  1 failed | 1 passed (2)'),
     ]);
     expect(refused).toStrictEqual([
       'Error: Vitest exited 1 and its summary does not say so',
       'Error: Vitest exited 1 and its summary does not say so',
       'read',
       'read',
+      'Error: Vitest exited 0 and its summary does not say so',
     ]);
   });
 
