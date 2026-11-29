@@ -21,12 +21,13 @@
 
 import { Accepted, Exemptions, site } from '#lint-rules/exemptions.ts';
 import { Doc, currentSpans, currentText, markdownDocs } from '#lib/docs.ts';
-import { adrProblems, key, linkProblems, lockedFenceProblems, spanProblems } from './doc-references.resolve.ts';
+import { adrProblems, key, linkProblems, spanProblems } from './doc-references.resolve.ts';
 import { describe, test } from 'vitest';
 import { installedPaths, oxlintRuleIds, quotedValues } from './doc-references.installed.ts';
 import { lockedBinaries, repoTasks } from '#lib/repo-tasks.ts';
 import { PopulationError } from '#lib/workspace.ts';
 import type { Resolver } from './doc-references.resolve.ts';
+import { lockedFenceProblems } from './doc-references.fences.ts';
 import { packagesNamed } from './doc-references.packages.ts';
 import { tracked } from '#lib/source-files.ts';
 
@@ -195,14 +196,24 @@ describe('the ADR check', () => {
 });
 
 describe('the fence check', () => {
-  test('sees each bare or unlocked tool and lets pnpm and other fences through', async ({ expect }) => {
+  test('sees each bare or unlocked tool, in any command of a line and past an environment prefix, and lets pnpm through', async ({
+    expect,
+  }) => {
     expect.hasAssertions();
     const doc = new Doc(
       'docs/planted.md',
-      '```sh\noxlint\n$ vitest run\nnpx knip\npnpm dlx jscpd\npnpm exec oxlint\npnpm run check\ngit status\n```\n\n```ts\nconst tsc = 1;\n```\n',
+      '```sh\noxlint\n$ vitest run\nnpx knip\npnpm dlx jscpd\npnpm exec oxlint\npnpm run check\ngit status\ncd harness && knip\nCI=1 oxlint\ngit status; npx knip\nCI=1 pnpm run lint\n```\n\n```ts\nconst tsc = 1;\n```\n',
     );
     const found = await lockedFenceProblems([doc]);
-    expect(found.map((problem) => problem.reference)).toStrictEqual(['oxlint', '$ vitest run', 'npx knip', 'pnpm dlx jscpd']);
+    expect(found.map((problem) => problem.reference)).toStrictEqual([
+      'oxlint',
+      '$ vitest run',
+      'npx knip',
+      'pnpm dlx jscpd',
+      'cd harness && knip',
+      'CI=1 oxlint',
+      'git status; npx knip',
+    ]);
   });
 
   test('refuses every locked binary run bare, each read from the root manifest, and no other word', async ({ expect }) => {
