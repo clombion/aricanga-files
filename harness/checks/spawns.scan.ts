@@ -1,24 +1,20 @@
 /**
  * The scan of the spawn check: every place a module other than `tools.ts` runs a locked binary
  * itself, keyed on the task grammar's locked binaries (`lockedBinaries`). It reads each module's
- * syntax tree for a `.bin` path written or joined by hand; a locked binary handed by name, as the
- * first word of a command, to a runner (`run`, `finished`, `outcomeOf`, a child-process call, a
- * project's `run`), which would resolve it through the `PATH` pnpm sets; and a command handed to
+ * syntax tree for a `.bin` path written or joined by hand (a substituted template's literal parts
+ * included); a command handed to a runner (`run`, `finished`, `outcomeOf`, a child-process call, a
+ * project's `run`) whose leading literal words the task grammar reads (`runOfWords`) as a locked
+ * binary's run, or as a refused command that runs one wrapped or by a path of its own (`pnpm exec`,
+ * `npx`, `node` of an installed entry, an absolute path), as in a task; and a command handed to
  * process.ts' `run` whose first word is no literal, which may be any binary, resolved or not; and a
  * dynamic `import()` of process.ts, which hands its runner over where the lint's refusal of an import
  * of `run` (`import-boundaries.ts`) does not read.
  */
 
 import type { CallExpression, Node, SourceFile } from 'typescript/unstable/ast';
+import { boundArrays, commandWords, literal, wordsProblem } from './spawns.words.ts';
 import { chain, importsFrom, nodes, parse } from '#lib/ts-source.ts';
-import {
-  isArrayLiteralExpression,
-  isCallExpression,
-  isIdentifier,
-  isNoSubstitutionTemplateLiteral,
-  isStringLiteral,
-  isVariableDeclaration,
-} from 'typescript/unstable/ast/is';
+import { isCallExpression, isTemplateExpression } from 'typescript/unstable/ast/is';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import { HARNESS_LIB } from '#lib/test-globs.ts';
 import { SyntaxKind } from 'typescript/unstable/ast';
@@ -54,69 +50,23 @@ const PROCESS_FILE = 'process.ts';
 /** The specifiers process.ts is imported by. */
 const PROCESS = new Accepted(['./process.ts', '#lib/process.ts']);
 
-/** A `.bin` path, written whole or a part joined: a string that is a path holding a `.bin` directory. */
-const BIN_PATH = /^(?:[\w@.-]+\/)*\.bin(?:\/[\w@.-]+)*$/u;
+/** A `.bin` path, written whole or a part joined: a string that is a path, absolute or not, holding a `.bin` directory. */
+const BIN_PATH = /^\/?(?:[\w@.-]+\/)*\.bin(?:\/[\w@.-]+)*$/u;
 
 /** The difference between TypeScript's 0-based lines and a reader's 1-based ones. */
 const LINE_BASE = 1;
 
 /**
- * A string a node spells literally, or undefined.
+ * Whether a node is a template a literal part of which is a `.bin` path, whatever it substitutes.
  *
- * @param {Node | undefined} node - The node.
- * @returns {string | undefined} Its text.
+ * @param {Node} node - The node.
+ * @returns {boolean} Whether it is.
  */
-function literal(node: Node | undefined): string | undefined {
-  return node !== undefined && (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined;
-}
-
-/** The first word of the command a runner's call is handed: none, a literal word, or one the scan cannot read. */
-type FirstWord = { readonly kind: 'none' } | { readonly kind: 'unread' } | { readonly kind: 'word'; readonly word: string };
-
-/**
- * The array literals a module binds to a name (`const argv = [...]`), by name.
- *
- * @param {SourceFile} file - The module.
- * @returns {ReadonlyMap<string, Node>} Each name's array literal.
- */
-function boundArrays(file: SourceFile): ReadonlyMap<string, Node> {
-  return new Map(
-    nodes(file).flatMap((node): readonly (readonly [string, Node])[] =>
-      isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer !== undefined && isArrayLiteralExpression(node.initializer)
-        ? [[node.name.text, node.initializer]]
-        : [],
-    ),
+function joinsBin(node: Node): boolean {
+  return (
+    isTemplateExpression(node) &&
+    [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].some((part) => BIN_PATH.test(part))
   );
-}
-
-/**
- * The first word of the command a runner's call is handed: its first argument's first element (an
- * array literal, or a name the module binds to one), or the argument itself.
- *
- * @param {CallExpression} call - The call.
- * @param {ReadonlyMap<string, Node>} arrays - The module's names bound to array literals.
- * @returns {FirstWord} The first word.
- */
-function firstWord(call: CallExpression, arrays: ReadonlyMap<string, Node>): FirstWord {
-  const [given] = call.arguments;
-  const argument = given !== undefined && isIdentifier(given) ? (arrays.get(given.text) ?? given) : given;
-  const [first] = argument !== undefined && isArrayLiteralExpression(argument) ? argument.elements : [argument];
-  const word = literal(first);
-  if (word !== undefined) {
-    return { kind: 'word', word };
-  }
-  return first === undefined ? { kind: 'none' } : { kind: 'unread' };
-}
-
-/**
- * Whether a word names a locked binary: the binary itself, or a path ending in it.
- *
- * @param {string} word - The word.
- * @param {ReadonlySet<string>} bins - The locked binaries.
- * @returns {boolean} Whether it does.
- */
-function namesBinary(word: string, bins: ReadonlySet<string>): boolean {
-  return bins.has(word.split('/').at(-LINE_BASE) ?? word);
 }
 
 /** What the scan reads a module's calls against: process.ts' runner's local names, the module's bound arrays, the locked binaries. */
@@ -140,13 +90,13 @@ function callProblem(call: CallExpression, reading: Reading): string | undefined
   if (!isRaw && !RUNNERS.has(name)) {
     return undefined;
   }
-  const first = firstWord(call, reading.arrays);
-  if (first.kind === 'word' && namesBinary(first.word, reading.bins)) {
-    return `runs the locked binary ${first.word} by name: run it through tools.ts (bin, a project's tool)`;
+  const command = commandWords(call, reading.arrays);
+  if (command.kind !== 'words') {
+    return isRaw && command.kind === 'unread'
+      ? "hands process.ts' run a command whose first word is no literal: run it through tools.ts"
+      : undefined;
   }
-  return isRaw && first.kind === 'unread'
-    ? "hands process.ts' run a command whose first word is no literal: run it through tools.ts"
-    : undefined;
+  return wordsProblem(command.words, reading.bins);
 }
 
 /**
@@ -190,7 +140,7 @@ function spawnsIn(path: string, text: string, bins: ReadonlySet<string>): readon
   const lineOf = (at: number): number => file.getLineAndCharacterOfPosition(at).line + LINE_BASE;
   return nodes(file).flatMap((node): readonly string[] => {
     const written = literal(node);
-    if (written !== undefined && BIN_PATH.test(written)) {
+    if ((written !== undefined && BIN_PATH.test(written)) || joinsBin(node)) {
       return [`${path}:${lineOf(node.end)}: writes a .bin path by hand: run the tool through tools.ts`];
     }
     if (!isCallExpression(node)) {

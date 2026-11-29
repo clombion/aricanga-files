@@ -42,17 +42,36 @@ describe('runs keeping how each ended', () => {
   });
 });
 
+/** What opens a substitution in a planted template. */
+const SUBSTITUTION = '$';
+
 /** The planted modules of the spawn scan: what each holds, and whether the scan refuses it. */
 const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ['a .bin path joined by hand', "export const argv = [fromRoot('node_modules', '.bin', 'oxlint')];\n", true],
   ['a .bin path written whole', "export const argv = ['node_modules/.bin/knip', '--help'];\n", true],
   ["a locked binary by name to process.ts' run", "import { run } from './process.ts';\nawait run(['oxlint', '--help'], OPTIONS);\n", true],
   ['a locked binary by name to finished', "await finished(['tsc', '--noEmit'], { cwd: '.' });\n", true],
+  [
+    'a locked binary in an array bound to a name, to finished',
+    "const argv = ['tsc', '--noEmit'];\nawait finished(argv, { cwd: '.' });\n",
+    true,
+  ],
   ['a locked binary by a path of its own to finished', "await finished(['/opt/tools/tsc', '--noEmit'], { cwd: '.' });\n", true],
   ["a locked binary by name to a project's run", "await project.run('vitest', 'run');\n", true],
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
   ["commands handed to process.ts' run, unread", "import { run as start } from './process.ts';\nawait start(argv, OPTIONS);\n", true],
   ['process.ts imported dynamically', "const { run } = await import('#lib/process.ts');\nawait run(['git', 'status'], OPTIONS);\n", true],
+  ['a locked binary wrapped by pnpm exec', "await finished(['pnpm', 'exec', 'oxlint'], { cwd: '.' });\n", true],
+  ['a locked binary wrapped by npx', "await finished(['npx', 'knip'], { cwd: '.' });\n", true],
+  [
+    'an installed entry run by node',
+    "await finished([process.execPath, fromRoot('node_modules', 'oxlint', 'bin', 'oxlint')], { cwd: '.' });\n",
+    true,
+  ],
+  ['a .bin path in a substituted template', `export const argv = [\`${SUBSTITUTION}{fromRoot('node_modules')}/.bin/vitest\`];\n`, true],
+  ['an absolute .bin path', "export const argv = ['/repo/node_modules/.bin/oxlint'];\n", true],
+  ['a locked binary named as a later argument', "await finished(['git', 'commit', '-m', 'oxlint'], { cwd: '.' });\n", false],
+  ['a node script', "await finished([process.execPath, 'harness/scripts/gen-docs.ts', '--check'], { cwd: '.' });\n", false],
   ['a resolved binary through tools.ts', "await finished([bin('oxlint'), '--help'], { cwd: '.' });\n", false],
   ["a tool through a project's tool", "await project.tool('oxlint', '--help');\n", false],
   ['a command that is no locked binary, raw', "import { run } from './process.ts';\nawait run(['git', 'status'], OPTIONS);\n", false],

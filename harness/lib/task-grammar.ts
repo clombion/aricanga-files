@@ -196,6 +196,16 @@ function taskOf(command: string): string | undefined {
 }
 
 /**
+ * Whether a path is in an installed package's directory, as `node <script>` refuses it.
+ *
+ * @param {string} path - The path.
+ * @returns {boolean} Whether it is.
+ */
+function isInstalled(path: string): boolean {
+  return INSTALLED.test(path);
+}
+
+/**
  * The run of a command whose words start with a script: `node <script>` or `bash <POC script>`.
  *
  * @param {string} command - The command.
@@ -210,7 +220,7 @@ function scriptRun(command: string, words: readonly string[], forms: Forms): Rea
     return { command, kind: 'refused', reason: `${runner} runs no script` };
   }
   if (runner === 'node') {
-    return INSTALLED.test(script)
+    return isInstalled(script)
       ? { command, kind: 'refused', reason: "a wrapped tool: node runs an installed package's entry; run its locked binary" }
       : { args, kind: 'node', script };
   }
@@ -270,5 +280,5 @@ function composed(script: string, args: readonly string[]): string {
   return [script, ...args.map((word) => (PLAIN.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`))].join(' ');
 }
 
-export { commandsOf, composed, readScript, taskOf };
+export { commandsOf, composed, isInstalled, readScript, runOfWords, taskOf };
 export type { Forms, Read, Run };
