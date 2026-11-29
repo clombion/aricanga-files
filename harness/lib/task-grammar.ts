@@ -63,6 +63,9 @@ const UNREAD = new Vocabulary({
   'a subshell': { outside: 'any', pattern: '[()]' },
 } as const);
 
+/** A word the shell reads as written, so a forwarded argument needs no quotes. */
+const PLAIN = /^[\w./{}=@:,+-]+$/u;
+
 /** The forms, for a refusal's remedy. */
 const FORMS_TEXT = '`pnpm run <task>`, a locked binary, `node <script>`, `pnpm install …` or `bash <POC script>`';
 
@@ -217,5 +220,17 @@ function readScript(script: string, forms: Forms): readonly Read[] {
   });
 }
 
-export { commandsOf, readScript, taskOf };
+/**
+ * The script pnpm runs for `pnpm run <task> <args>`: the task's script with the arguments appended,
+ * each quoted unless the shell reads it as written, so they reach its last command as literals.
+ *
+ * @param {string} script - The task's script.
+ * @param {readonly string[]} args - The forwarded arguments.
+ * @returns {string} The composed script.
+ */
+function composed(script: string, args: readonly string[]): string {
+  return [script, ...args.map((word) => (PLAIN.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`))].join(' ');
+}
+
+export { commandsOf, composed, readScript, taskOf };
 export type { Forms, Read, Run };

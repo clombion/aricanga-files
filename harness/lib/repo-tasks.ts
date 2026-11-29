@@ -1,17 +1,20 @@
 /**
  * The tasks of the repository's root `package.json` and the commands of its git hooks, read through
  * the task grammar (`task-grammar.ts`): the locked binaries it admits, read from the root manifest's
- * dependencies and each one's installed `bin`; the commands it refuses; the tool runs a task makes;
- * and a planted run's arguments, the task's words with its own configuration file in place of the
- * one the task names.
+ * dependencies and each one's installed `bin`; the commands it refuses; the tool runs a task makes,
+ * each forwarded argument composed onto the command pnpm hands it; the computed-config tool runs that
+ * name no configuration module; and a planted run's arguments, the task's words with its own
+ * configuration file in place of the one the task names.
  */
 
 import type { Forms, Read, Run } from './task-grammar.ts';
 import type { Hook, Task } from './config.ts';
 import { POC, population } from './scope.ts';
+import { composed, readScript } from './task-grammar.ts';
 import { object, parsed, repoHooks, tasks } from './config.ts';
+import { Accepted } from '#lint-rules/exemptions.ts';
+import { ROOT_CONFIG_MODULES } from './config-modules.ts';
 import { present } from './present.ts';
-import { readScript } from './task-grammar.ts';
 import { textOf } from './source-files.ts';
 
 /** A tool the grammar reads a run of, with its arguments. */
@@ -28,6 +31,25 @@ interface Grammar {
   readonly every: ReadonlyMap<string, Task>;
   readonly forms: Forms;
 }
+
+/** A computed-config tool run that names no configuration module, or another one, with where it is. */
+interface Unnamed {
+  readonly where: string;
+  readonly tool: string;
+  readonly args: readonly string[];
+}
+
+/** The computed-config tools, by binary: the module each must name. */
+const CONFIG_MODULES: ReadonlyMap<string, string> = new Map(Object.entries(ROOT_CONFIG_MODULES));
+
+/** The flags a computed-config tool reads its configuration file from. */
+const CONFIG_FLAGS = new Accepted(['-c', '--config']);
+
+/** The length of an empty list. */
+const NONE = 0;
+
+/** The word after a flag: its value; and past a flag's `=`. */
+const VALUE = 1;
 
 /** A scoped name's last part: the binary a string `bin` names. */
 const LAST = -1;
@@ -129,14 +151,25 @@ function grammarProblems(sources: readonly Source[], grammar: Grammar): readonly
 }
 
 /**
- * The tool runs of a script, read through the grammar.
+ * The tool runs of a script, each forwarded argument composed as pnpm runs it: a `pnpm run <task>`
+ * with arguments reads the task's script with them appended, so they reach its last command.
  *
  * @param {string} script - The script.
  * @param {Grammar} grammar - Every task, and the forms.
+ * @param {ReadonlySet<string>} seen - The tasks already composed on this path.
  * @returns {readonly ToolRun[]} Each tool run, in order.
  */
-function toolRunsOf(script: string, grammar: Grammar): readonly ToolRun[] {
-  return readScript(script, grammar.forms).flatMap((read: Read): readonly ToolRun[] => (read.kind === 'tool' ? [read] : []));
+function toolRunsOf(script: string, grammar: Grammar, seen: ReadonlySet<string> = new Set()): readonly ToolRun[] {
+  return readScript(script, grammar.forms).flatMap((read: Read): readonly ToolRun[] => {
+    if (read.kind === 'tool') {
+      return [read];
+    }
+    if (read.kind !== 'task' || read.args.length === NONE || seen.has(read.task)) {
+      return [];
+    }
+    const task = grammar.every.get(read.task);
+    return task === undefined ? [] : toolRunsOf(composed(task.script, read.args), grammar, new Set([...seen, read.task]));
+  });
 }
 
 /**
@@ -176,8 +209,43 @@ async function toolRun(task: string, tool: string): Promise<readonly string[]> {
 }
 
 /**
- * A tool's arguments with the value of one flag replaced: a planted run makes the task's invocation
- * with its own configuration file.
+ * The configuration files a tool run names: each value of a configuration flag, as `-c x` or `-c=x`.
+ *
+ * @param {readonly string[]} args - The run's arguments.
+ * @returns {readonly string[]} The files it names, in order.
+ */
+function configsNamed(args: readonly string[]): readonly string[] {
+  return args.flatMap((word, index) => {
+    const flag = [...CONFIG_FLAGS].find((candidate) => word === candidate || word.startsWith(`${candidate}=`));
+    if (flag === undefined) {
+      return [];
+    }
+    return word === flag ? [args[index + VALUE] ?? ''] : [word.slice(flag.length + VALUE)];
+  });
+}
+
+/**
+ * The computed-config tool runs that do not name the tool's configuration module, and no other file:
+ * read through the grammar, forwarded arguments composed onto the command they reach.
+ *
+ * @param {readonly Source[]} sources - The scripts.
+ * @param {Grammar} grammar - Every task, and the forms.
+ * @returns {readonly Unnamed[]} Each such run, with where it is.
+ */
+function unnamedRuns(sources: readonly Source[], grammar: Grammar): readonly Unnamed[] {
+  return sources.flatMap((source) =>
+    toolRunsOf(source.script, grammar).flatMap((run): readonly Unnamed[] => {
+      const module = CONFIG_MODULES.get(run.tool);
+      const named = configsNamed(run.args);
+      const names = module === undefined || (named.includes(module) && named.every((file) => file === module));
+      return names ? [] : [{ args: run.args, tool: run.tool, where: source.where }];
+    }),
+  );
+}
+
+/**
+ * A tool's arguments with the value of one flag replaced, written `flag value` or `flag=value`: a
+ * planted run makes the task's invocation with its own configuration file.
  *
  * @param {readonly string[]} args - The task's arguments.
  * @param {string} flag - The flag whose value is replaced.
@@ -186,7 +254,12 @@ async function toolRun(task: string, tool: string): Promise<readonly string[]> {
  */
 function substituted(args: readonly string[], flag: string, value: string): readonly string[] {
   const before = ['', ...args];
-  return args.map((word, index) => (before[index] === flag ? value : word));
+  return args.map((word, index) => {
+    if (before[index] === flag) {
+      return value;
+    }
+    return word.startsWith(`${flag}=`) ? `${flag}=${value}` : word;
+  });
 }
 
 export {
@@ -201,5 +274,6 @@ export {
   toolRun,
   toolRuns,
   toolRunsOf,
+  unnamedRuns,
 };
-export type { ToolRun };
+export type { Unnamed };

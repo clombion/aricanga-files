@@ -195,10 +195,12 @@ describe('the deadcode check, on planted configs', () => {
       forms,
     });
     expect(runsOf(runs, 'knip')).toStrictEqual([['--config', 'knip.config.ts', '--production'], []]);
-    expect(substituted(['--fix', '-c', 'oxlint.config.ts', '-c'], '-c', 'planted.json')).toStrictEqual([
+    expect(substituted(['--fix', '-c', 'oxlint.config.ts', '-c=oxlint.config.ts', '-cx', '-c'], '-c', 'planted.json')).toStrictEqual([
       '--fix',
       '-c',
       'planted.json',
+      '-c=planted.json',
+      '-cx',
       '-c',
     ]);
   });
