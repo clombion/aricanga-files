@@ -7,9 +7,11 @@
  * in a member's test support.
  */
 
+import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { describe, test } from 'vitest';
 import { listing, reader } from './scope.plants.ts';
 import { pocNames, populationOf } from '#lib/scope.ts';
+import type { Run } from '#lib/deadcode.ts';
 import { knipConfigOf } from '#lib/knip-config.ts';
 import { plantedKnipRuns } from '#lib/deadcode.ts';
 import { plantedPopulation } from '#lib/planted-population.ts';
@@ -45,16 +47,18 @@ const PLANTED: Readonly<Record<string, string>> = {
   'packages/core/src/index.ts': 'export const a = 1;\n',
 };
 
+/** The section knip's report gives the orphan, the one thing the orphan adds to a run's report. */
+const ORPHAN_SECTION = `Unused files (1)\n${ORPHAN}\n`;
+
 /**
- * Every knip invocation of the deadcode task over a planted workspace, under the configuration its own
- * population computes, unchanged: whether each run names the orphan, with the orphan planted and
- * without it, so the claim is the difference the orphan makes (the runs' statuses carry the hints the
- * repository's own ignore lists raise in a workspace that does not hold the POC).
+ * Every knip invocation of the deadcode task over a planted workspace, each under the configuration
+ * its own population computes, unchanged, with the orphan planted and without it, so the claim is
+ * the difference the orphan makes (each run read whole, `KNIP_RUN`; a default-mode run's status
+ * carries the hints the repository's own ignore lists raise in a workspace that does not hold the POC).
  *
- * @returns {Promise<readonly (readonly boolean[])[]>} Whether each run names the orphan, with it and without it.
+ * @returns {Promise<readonly (readonly Run[])[]>} Each run, with the orphan and without it.
  */
-async function orphanNamed(): Promise<readonly (readonly boolean[])[]> {
-  const held = await plantedPopulation(Object.keys(PLANTED), [['packages/core/', 'foundation', MANIFEST]]);
+async function orphanRuns(): Promise<readonly (readonly Run[])[]> {
   const root = { devDependencies: { '@planted/core': 'workspace:*' }, name: 'plant', private: true, type: 'module', version: '0.0.0' };
   const base: readonly (readonly [string, string])[] = [
     ['package.json', JSON.stringify(root)],
@@ -62,12 +66,16 @@ async function orphanNamed(): Promise<readonly (readonly boolean[])[]> {
     ['packages/core/package.json', JSON.stringify(MANIFEST)],
     ...Object.entries(PLANTED).filter(([path]: readonly [string, string]) => path !== ORPHAN),
   ];
-  const config = knipConfigOf(held);
-  const [withOrphan, without] = await Promise.all([
-    plantedKnipRuns([...base, [ORPHAN, ORPHAN_TEXT]], config),
-    plantedKnipRuns(base, config),
-  ]);
-  return [withOrphan.map((run) => run.output.includes(ORPHAN)), without.map((run) => run.output.includes(ORPHAN))];
+  const runs = async (files: readonly (readonly [string, string])[]): Promise<readonly Run[]> => {
+    const held = await plantedPopulation(
+      files.map(([path]: readonly [string, string]) => path).filter((path) => !path.endsWith('package.json') && !path.endsWith('.yaml')),
+      [['packages/core/', 'foundation', MANIFEST]],
+    );
+    const done = await plantedKnipRuns(files, knipConfigOf(held));
+    return done;
+  };
+  const both = await Promise.all([runs([...base, [ORPHAN, ORPHAN_TEXT]]), runs(base)]);
+  return both;
 }
 
 describe('the knip configuration of a planted population', () => {
@@ -104,12 +112,22 @@ describe('the knip configuration of a planted population', () => {
     const held = await plantedPopulation(['packages/core/src/index.ts'], [['packages/core/', 'system']]);
     expect(knipConfigOf(held).workspaces['packages/core']).toStrictEqual({ project: ['src/**/*.{ts,tsx}!'] });
   });
+});
 
-  test("reports an orphan in a member's test support, in default mode", async ({ expect }) => {
+describe("an orphan planted in a member's test support", () => {
+  test("reports an orphan in a member's test support, in default mode, and the orphan's section is all it adds", async ({ expect }) => {
     expect.hasAssertions();
-    await expect(orphanNamed()).resolves.toStrictEqual([
-      [false, true],
-      [false, false],
+    const [withOrphan = [], without = []] = await orphanRuns();
+    expect(withOrphan.map((run) => run.output.replace(ORPHAN_SECTION, ''))).toStrictEqual(without.map((run) => run.output));
+    expect([withOrphan, without].map((runs) => runs.map((run) => [run.status, run.output.includes(ORPHAN)]))).toStrictEqual([
+      [
+        [EXIT_CLEAN, false],
+        [EXIT_FINDINGS, true],
+      ],
+      [
+        [EXIT_CLEAN, false],
+        [EXIT_FINDINGS, false],
+      ],
     ]);
   });
 });
