@@ -174,7 +174,7 @@ const CLAIMS: readonly Claim[] = [
     probe: probe(/\bstylelint\.lint\(/u, `${HARNESS_LIB}stylesheets.ts`, HARNESS_MODULES),
   },
   {
-    clause: 'The one module of the harness that spawns a locked binary',
+    clause: "the one module of the harness that names a locked binary's path",
     path: `${HARNESS_LIB}tools.ts`,
     probe: probe(/^function bin\(name: string\): string \{$/mu, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
   },

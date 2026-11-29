@@ -2,7 +2,8 @@
  * Runs the project's locked tools from the checks, bounded, on the repository or on a planted
  * project: a throwaway tree holding copies of this repository's configuration, so a planted
  * violation meets the tools under the configuration the gate uses.
- * The one module of the harness that spawns a locked binary: `bin` names its `node_modules/.bin` path.
+ * Its `bin` makes it the one module of the harness that names a locked binary's path; that no module
+ * but this one runs a locked binary is the spawn check's (`spawns.scan.ts`).
  * It runs a command in an environment untied from this run (`isolatedEnv`): to its end
  * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once).
  */
