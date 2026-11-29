@@ -9,6 +9,7 @@ import { bin, outcomesOf } from './tools.ts';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import type { Outcome } from './process.ts';
 import { REPO_ROOT } from './paths.ts';
+import { ROOT_CONFIG_MODULES } from './config-modules.ts';
 import { byKind } from './by-kind.ts';
 import { randomInt } from 'node:crypto';
 
@@ -151,7 +152,7 @@ function huntOf(args: readonly string[]): Hunt {
   const flagValues = new Set(args.flatMap((arg, index) => (FLAGS.has(arg) ? [index + VALUE_AFTER_FLAG] : [])));
   const filters = args.filter((arg, index) => !FLAGS.has(arg) && !flagValues.has(index));
   return {
-    config: 'vitest.gate.config.ts',
+    config: ROOT_CONFIG_MODULES.vitest,
     copies: count(args, '--copies', DEFAULT_COPIES),
     filters,
     repeats: count(args, '--repeats', DEFAULT_REPEATS),

@@ -12,6 +12,7 @@ import { hunt, huntOf } from '#lib/stress.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import type { Hunt } from '#lib/stress.ts';
 import { Project } from '#lib/tools.ts';
+import { ROOT_CONFIG_MODULES } from '#lib/config-modules.ts';
 
 const HARNESS_ID = 'flake-hunter';
 
@@ -95,7 +96,9 @@ describe('the flake hunter, on planted specs', () => {
 });
 
 describe('the hunt options', () => {
-  test('read the seed, copies and repeats, keep the rest as filters, and give each copy its own seed', ({ expect }) => {
+  test("read the seed, copies and repeats, keep the rest as filters, give each copy its own seed, and run the gate's Vitest config", ({
+    expect,
+  }) => {
     expect.hasAssertions();
     const options = huntOf([
       '--seed',
@@ -106,11 +109,12 @@ describe('the hunt options', () => {
       String(PLANTED_REPEATS),
       'packages/foundation',
     ]);
-    expect([options.seed, options.copies, options.repeats, options.filters]).toStrictEqual([
+    expect([options.seed, options.copies, options.repeats, options.filters, options.config]).toStrictEqual([
       PLANTED_SEED,
       PLANTED_COPIES,
       PLANTED_REPEATS,
       ['packages/foundation'],
+      ROOT_CONFIG_MODULES.vitest,
     ]);
   });
 
