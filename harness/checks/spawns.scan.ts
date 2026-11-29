@@ -45,8 +45,8 @@ const RUNNERS = new Accepted([
   'fork',
 ]);
 
-/** process.ts' runners, by the name it exports: each starts any command it is handed. */
-const RAW_RUNNERS = new Accepted(['run', 'runConcurrently']);
+/** process.ts' runner, by the name it exports: it starts any command it is handed. */
+const RAW_RUNNERS = new Accepted(['run']);
 
 /** process.ts' file name, the last segment of every specifier that names it. */
 const PROCESS_FILE = 'process.ts';
