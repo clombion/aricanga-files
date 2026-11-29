@@ -14,6 +14,7 @@ import {
   isIdentifier,
   isNoSubstitutionTemplateLiteral,
   isPropertyAccessExpression,
+  isSpreadElement,
   isStringLiteral,
   isVariableDeclaration,
 } from 'typescript/unstable/ast/is';
@@ -93,6 +94,21 @@ function boundArrays(file: SourceFile): ReadonlyMap<string, Node> {
 }
 
 /**
+ * Some elements with each spread of a name the module binds to an array literal (`...argv`) read as
+ * that array's elements, so a bound command spread into a project's run is read as written.
+ *
+ * @param {readonly Node[]} elements - The elements.
+ * @param {ReadonlyMap<string, Node>} arrays - The module's names bound to array literals.
+ * @returns {readonly Node[]} The elements, each bound spread in place.
+ */
+function spreadOut(elements: readonly Node[], arrays: ReadonlyMap<string, Node>): readonly Node[] {
+  return elements.flatMap((element): readonly Node[] => {
+    const bound = isSpreadElement(element) && isIdentifier(element.expression) ? arrays.get(element.expression.text) : undefined;
+    return bound !== undefined && isArrayLiteralExpression(bound) ? bound.elements : [element];
+  });
+}
+
+/**
  * The words some elements spell, up to the first the scan cannot read.
  *
  * @param {readonly Node[]} elements - The elements.
@@ -113,7 +129,8 @@ function leadingWords(elements: readonly Node[]): readonly string[] {
 /**
  * The leading words of the command a runner's call is handed: its first argument's elements (an
  * array literal, or a name the module binds to one), or its arguments, past a project's expectation
- * and input (a project's `run(SUCCEEDS, 'vitest', 'run')`), up to the first the scan cannot read.
+ * and input (a project's `run(SUCCEEDS, 'vitest', 'run')`), a spread of a bound array read as its
+ * elements, up to the first the scan cannot read.
  *
  * @param {CallExpression} call - The call.
  * @param {ReadonlyMap<string, Node>} arrays - The module's names bound to array literals.
@@ -125,7 +142,10 @@ function commandWords(call: CallExpression, arrays: ReadonlyMap<string, Node>): 
   const names = chain(call.expression) ?? [];
   const method = names.length > LAST ? names.at(-LAST) : undefined;
   const before = BEFORE_COMMAND.has(method) ? BEFORE_COMMAND.of(method) : NONE;
-  const elements = argument !== undefined && isArrayLiteralExpression(argument) ? argument.elements : call.arguments.slice(before);
+  const elements = spreadOut(
+    argument !== undefined && isArrayLiteralExpression(argument) ? argument.elements : call.arguments.slice(before),
+    arrays,
+  );
   const words = leadingWords(elements);
   if (words.length > NONE) {
     return { kind: 'words', words };

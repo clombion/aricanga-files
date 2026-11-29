@@ -134,6 +134,11 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
     "await project.runWithInput(SUCCEEDS, input, 'vitest');\n",
     true,
   ],
+  [
+    "a locked binary in an array bound to a name, spread into a project's run",
+    "const argv = ['vitest', 'run'];\nawait project.run(SUCCEEDS, ...argv);\n",
+    true,
+  ],
   ['a locked binary by name to whole', "await whole(['knip'], { cwd: '.', expected: SUCCEEDS });\n", true],
   ["a command that is no locked binary, to a project's run", "await project.run(SUCCEEDS, 'git', 'init');\n", false],
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
