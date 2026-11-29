@@ -5,9 +5,10 @@
  * forwards), a locked binary with its arguments, `node <script>`, `pnpm install …`, or (until the
  * POC is deleted) `bash <POC script>`. Any other command is refused: a wrapped tool (`pnpm exec`,
  * `npx`, an environment prefix, `env`, `sh -c`, a `.bin` path, `node` of an installed package's
- * entry), a command substitution, a subshell, a background job or an escape outside quotes. What is
- * outside quotes is read by one left-to-right scan of a command's pieces, so a quote inside another
- * quote's string is that string's text.
+ * entry), a command substitution, a line break (a newline, which the shell reads as `;`, or a
+ * carriage return), a subshell, a background job or an escape outside quotes. What is outside quotes
+ * is read by one left-to-right scan of a command's pieces, so a quote inside another quote's string
+ * is that string's text.
  */
 
 import { Accepted, Vocabulary } from '#lint-rules/exemptions.ts';
@@ -72,6 +73,7 @@ const QUOTED_PIECE = ' ';
 const UNREAD = new Vocabulary({
   'a background job': { outside: 'any', pattern: String.raw`(?<!>)&(?!>)` },
   'a command substitution': { outside: 'single', pattern: String.raw`\$\(|\x60` },
+  'a line break': { outside: 'any', pattern: String.raw`[\n\r]` },
   'a subshell': { outside: 'any', pattern: '[()]' },
   'an escape outside quotes': { outside: 'any', pattern: String.raw`\\` },
 } as const);

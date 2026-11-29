@@ -3,7 +3,7 @@
  * on `&&`, `||`, `;` and `|` outside quotes, and refuses every other command: a wrapped or unlocked
  * tool, an installed package's entry run by `node`, a script `bash` runs outside the POC, a
  * substitution (a quote inside another quote's string read as its text), a subshell, a background
- * job, an escape outside quotes, and a `pnpm run` of a task the manifest lacks.
+ * job, a line break, an escape outside quotes, and a `pnpm run` of a task the manifest lacks.
  */
 
 import { commandsOf, readScript, taskOf } from '#lib/task-grammar.ts';
@@ -63,6 +63,8 @@ describe('the task grammar', () => {
     [`oxlint "a'$(cat files)'"`, 'a command substitution'],
     ['oxlint "a\'`cat files`\'"', 'a command substitution'],
     [String.raw`oxlint \'$(cat files)`, 'an escape outside quotes'],
+    ['oxlint\nnpx knip', 'a line break'],
+    ['oxlint\rnpx knip', 'a line break'],
     ['(oxlint)', 'a subshell'],
     ['oxlint &', 'a background job'],
     ['pnpm run absent', 'runs no task named absent'],

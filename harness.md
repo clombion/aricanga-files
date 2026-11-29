@@ -10,7 +10,7 @@ records, for every check below, whether this project implements it.
 generated blocks of the docs. Every task and hook command is a form of the task grammar
 (`harness/lib/task-grammar.ts`): `pnpm run <task>`, a locked binary, `node <script>`,
 `pnpm install …` or, until the POC is deleted, `bash <POC script>`, joined by `&&`, `||`, `;` or
-`|`; a hook runs a tool through a task (`pnpm run commitlint`). A computed-config tool names its
+`|` and on one line (a line break is refused); a hook runs a tool through a task (`pnpm run commitlint`). A computed-config tool names its
 configuration module (`-c`, `--config`). `pnpm run fix` writes this table from `package.json`.
 
 <!-- generated: tasks -->
