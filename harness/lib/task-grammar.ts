@@ -71,7 +71,7 @@ const QUOTED_PIECE = ' ';
  * single quotes (a double-quoted piece as written, where the shell still substitutes).
  */
 const UNREAD = new Vocabulary({
-  'a background job': { outside: 'any', pattern: String.raw`(?<!>)&(?!>)` },
+  'a background job': { outside: 'any', pattern: String.raw`(?<!>)&` },
   'a command substitution': { outside: 'single', pattern: String.raw`\$\(|\x60` },
   'a line break': { outside: 'any', pattern: String.raw`[\n\r]` },
   'a subshell': { outside: 'any', pattern: '[()]' },
@@ -135,7 +135,8 @@ function outsideOf(command: string): { any: string; single: string } {
 
 /**
  * What a command holds that the grammar does not read: a command substitution outside single quotes;
- * a subshell, a background job (an `&` outside a redirection) or an escape outside any quotes.
+ * a subshell, a background job (every `&` but the one of a `>&` redirection: dash, the `sh` pnpm
+ * and lefthook run, reads `&>` as `&` then `>`) or an escape outside any quotes.
  *
  * @param {string} command - The command.
  * @returns {string | undefined} What it is, or undefined when the grammar reads it all.

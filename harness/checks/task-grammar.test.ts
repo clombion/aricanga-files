@@ -67,6 +67,7 @@ describe('the task grammar', () => {
     ['oxlint\rnpx knip', 'a line break'],
     ['(oxlint)', 'a subshell'],
     ['oxlint &', 'a background job'],
+    ['oxlint &>/dev/null', 'a background job'],
     ['pnpm run absent', 'runs no task named absent'],
     ['oxlint &&', 'runs no form'],
     ['node -e "x"', 'node runs no script'],
