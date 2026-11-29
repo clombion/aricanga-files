@@ -91,6 +91,18 @@ function probe(pattern: Readonly<RegExp>, owner: string, scope: ProbeScope = EVE
   return { owner, pattern, scope };
 }
 
+/**
+ * A probe pattern of a run of a locked tool, by the tool's name in every spelling of a run of it:
+ * its binary resolved (`bin('<tool>')`), a planted project's run (`.tool('<tool>'`), and its
+ * `.bin` path joined.
+ *
+ * @param {string} tool - The tool's binary.
+ * @returns {RegExp} The pattern.
+ */
+function runsTool(tool: string): RegExp {
+  return new RegExp(String.raw`(?:\bbin\(|\.tool\(|'\.bin',\s*)'${tool}'`, 'u');
+}
+
 /** Every registered claim. */
 const CLAIMS: readonly Claim[] = [
   {
@@ -144,12 +156,12 @@ const CLAIMS: readonly Claim[] = [
   {
     clause: 'The one owner of building the product from the gate',
     path: `${HARNESS_LIB}build.ts`,
-    probe: probe(/\bbin\('vite'\)/u, `${HARNESS_LIB}build.ts`, HARNESS_MODULES),
+    probe: probe(runsTool('vite'), `${HARNESS_LIB}build.ts`, HARNESS_MODULES),
   },
   {
     clause: 'The one owner of the unused-code scan',
     path: `${HARNESS_LIB}deadcode.ts`,
-    probe: probe(/\bbin\('knip'\)/u, `${HARNESS_LIB}deadcode.ts`, HARNESS_MODULES),
+    probe: probe(runsTool('knip'), `${HARNESS_LIB}deadcode.ts`, HARNESS_MODULES),
   },
   {
     clause: 'The one owner of the Node floor',

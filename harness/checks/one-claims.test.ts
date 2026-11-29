@@ -17,6 +17,7 @@ import type { Population } from '#lib/scope.ts';
 import type { Prose } from '#lib/docs.ts';
 import { byKind } from '#lib/by-kind.ts';
 import { plantedPopulation } from '#lib/planted-population.ts';
+import { present } from '#lib/present.ts';
 import { textsOf } from '#lib/source-files.ts';
 
 const HARNESS_ID = 'one-claims';
@@ -117,6 +118,21 @@ describe('the repository', () => {
       expect(probeProblems(claim.probe, texts, held)).toStrictEqual([]);
     },
   );
+});
+
+describe("a claim of a tool's one runner", () => {
+  test.for([
+    ['vite', 'The one owner of building the product from the gate'],
+    ['knip', 'The one owner of the unused-code scan'],
+  ] as const)("probes %s by the tool's name, in every spelling of a run of it, and no other tool", ([tool, clause], { expect }) => {
+    expect.hasAssertions();
+    const { pattern } = present(
+      CLAIMS.find((claim) => claim.clause === clause),
+      clause,
+    ).probe;
+    const spellings = [`bin('${tool}')`, `project.tool('${tool}', 'x')`, `fromRoot('node_modules', '.bin', '${tool}')`, `bin('${tool}x')`];
+    expect(spellings.map((spelling) => pattern.test(spelling))).toStrictEqual([true, true, true, false]);
+  });
 });
 
 describe('the claims check', () => {
