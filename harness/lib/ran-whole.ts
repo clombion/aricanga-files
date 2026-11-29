@@ -4,8 +4,8 @@
  * words on both streams. A tool that could not do its work is refused wherever its reading tells
  * that run from a finding (a configuration oxlint could not build exits 1 as findings do, its words
  * on stdout and no report). tools.ts reads every run made through `tool`, `whole`, a project's
- * `tool`, `run` and `runWithInput` through it. A run that outlived its bound and one a signal ended
- * are one outcome (`TimedOut`), so its refusal names both.
+ * `tool`, `run` and `runWithInput` through it. A run a signal ended is refused naming its signal,
+ * with its words; one that outlived its bound, naming the bound.
  */
 
 import type { Finished, Outcome } from './process.ts';
@@ -23,12 +23,12 @@ interface Expected<Reading> {
 }
 
 /**
- * A finished run's words on both streams, as a refusal shows them.
+ * A run's words on both streams, as a refusal shows them: a finished run's, or one a signal ended.
  *
- * @param {Finished} done - The run.
+ * @param {Readonly<Pick<Finished, 'stderr' | 'stdout'>>} done - The run.
  * @returns {string} Its words.
  */
-function wordsOf(done: Finished): string {
+function wordsOf(done: Readonly<Pick<Finished, 'stderr' | 'stdout'>>): string {
   return `\nits stdout:\n${done.stdout}\nits stderr:\n${done.stderr}`;
 }
 
@@ -71,8 +71,11 @@ async function ranWhole<Reading>(outcome: Outcome, expected: Expected<Reading>):
     'not-started': (stopped) => {
       throw new ToolError(`${command} ended not-started: ${stopped.reason}`);
     },
+    signalled: (stopped) => {
+      throw new ToolError(`${command} ended signalled by ${stopped.signal}${wordsOf(stopped)}`);
+    },
     'timed-out': (stopped) => {
-      throw new ToolError(`${command} ended timed-out: it outlived its bound of ${String(stopped.timeoutMs)} ms, or a signal ended it`);
+      throw new ToolError(`${command} ended timed-out: it outlived its bound of ${String(stopped.timeoutMs)} ms`);
     },
   });
   return reading;

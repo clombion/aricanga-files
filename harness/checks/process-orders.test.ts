@@ -23,8 +23,9 @@ vi.mock(import('node:child_process'), async (original) => {
 const INPUT_BYTES = 1_048_576;
 const INPUT = 'x'.repeat(INPUT_BYTES);
 
-/** A bound no played child comes near. */
+/** A bound no played child comes near, and the short one the order killed at its bound waits for. */
 const BOUND_MS = 10_000;
+const KILLED_MS = 200;
 
 /** Why a run whose input was not all written did not start, when stdin did not fail. */
 const UNREAD = 'the child ended before reading all of its input';
@@ -43,8 +44,11 @@ function endOf(order: string): Readonly<Record<string, unknown>> {
   if (order.startsWith('no-input:') || order.startsWith('read:') || order.startsWith('partial, its remainder in')) {
     return { kind: 'finished', status: 0, stderr: '', stdout: '' };
   }
-  if (order.includes('killed')) {
-    return { kind: 'timed-out', timeoutMs: BOUND_MS };
+  if (order.includes('killed at the bound')) {
+    return { kind: 'timed-out', timeoutMs: KILLED_MS };
+  }
+  if (order.includes('a signal before the bound')) {
+    return { kind: 'signalled', signal: 'SIGKILL', stderr: '', stdout: '' };
   }
   if (order.startsWith('unstarted:')) {
     return { kind: 'not-started', reason: 'Error: spawn planted ENOENT' };
@@ -60,7 +64,8 @@ function endOf(order: string): Readonly<Record<string, unknown>> {
  * @returns {Given} Its options.
  */
 function givenOf(order: string): Given {
-  return order.startsWith('no-input:') ? { cwd: REPO_ROOT, timeoutMs: BOUND_MS } : { cwd: REPO_ROOT, input: INPUT, timeoutMs: BOUND_MS };
+  const timeoutMs = order.includes('killed at the bound') ? KILLED_MS : BOUND_MS;
+  return order.startsWith('no-input:') ? { cwd: REPO_ROOT, timeoutMs } : { cwd: REPO_ROOT, input: INPUT, timeoutMs };
 }
 
 describe('a bounded run, its child stood in for', () => {

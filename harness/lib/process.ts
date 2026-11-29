@@ -1,6 +1,6 @@
 /**
  * The one owner of starting a child process. Every run is bounded, and its outcome is one of
- * three: it finished, it outlived its bound, or it could not start.
+ * four: it finished, a signal ended it before its bound, it outlived its bound, or it could not start.
  */
 
 import type { Writable } from 'node:stream';
@@ -15,6 +15,15 @@ interface Finished {
   readonly kind: 'finished';
   readonly argv: readonly string[];
   readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** A run a signal ended before its bound (a segfault, an OOM kill, a kill from outside): no status, its signal and what it wrote. */
+interface Signalled {
+  readonly kind: 'signalled';
+  readonly argv: readonly string[];
+  readonly signal: string;
   readonly stdout: string;
   readonly stderr: string;
 }
@@ -34,7 +43,7 @@ interface NotStarted {
 }
 
 /** How a run ended. */
-type Outcome = Finished | TimedOut | NotStarted;
+type Outcome = Finished | Signalled | TimedOut | NotStarted;
 
 /** Where a run starts, its bound, and what it reads. */
 interface RunOptions {
@@ -58,17 +67,6 @@ function environment(): Record<string, string> {
       (entry: readonly [string, string | undefined]): entry is [string, string] => typeof entry[SECOND] === 'string',
     ),
   );
-}
-
-/**
- * The status a closed child process reported: its exit code, or undefined when a signal ended it.
- *
- * @param {readonly unknown[]} closed - The arguments of the child's `close` event.
- * @returns {number | undefined} The exit code, or undefined.
- */
-function statusOf(closed: readonly unknown[]): number | undefined {
-  const [status] = closed;
-  return typeof status === 'number' ? status : undefined;
 }
 
 /** What a child's standard input did: whether all of its input was written, and its failure, once there is one. */
@@ -112,12 +110,14 @@ function feed(stdin: Readonly<Pick<Writable, 'end' | 'on'>>, input: string | und
 type Closed = readonly [readonly unknown[], string, string];
 
 /**
- * Wait for a started child to close.
+ * Wait for a started child to close: with its exit code, it finished; with none, a signal ended it
+ * before its bound. A child killed at its bound does not close so: aborted by `spawn`'s signal, it
+ * emits `error` (an AbortError), which rejects `closing`, and the bound having aborted decides it.
  *
  * @param {readonly string[]} argv - The command and its arguments.
  * @param {Readonly<AbortSignal>} bound - The signal that kills the child at its bound.
  * @param {Readonly<Promise<Closed>>} closing - Settles when the child closed and its output was read.
- * @returns {Promise<Outcome | undefined>} How it ended, or undefined if it outlived its bound.
+ * @returns {Promise<Outcome | undefined>} How it ended, or undefined when it was killed at its bound.
  */
 async function closeOf(
   argv: readonly string[],
@@ -125,9 +125,10 @@ async function closeOf(
   closing: Readonly<Promise<Closed>>,
 ): Promise<Outcome | undefined> {
   try {
-    const [closed, stdout, stderr] = await closing;
-    const status = statusOf(closed);
-    return bound.aborted || status === undefined ? undefined : { argv, kind: 'finished', status, stderr, stdout };
+    const [[status, signal], stdout, stderr] = await closing;
+    return typeof status === 'number'
+      ? { argv, kind: 'finished', status, stderr, stdout }
+      : { argv, kind: 'signalled', signal: String(signal), stderr, stdout };
   } catch (error: unknown) {
     return bound.aborted ? undefined : { argv, kind: 'not-started', reason: String(error) };
   }
@@ -135,7 +136,8 @@ async function closeOf(
 
 /**
  * How a run ended, given whether its input reached it: a run that finished with its input unfed did
- * not start as asked, so it ends not started, naming the failure; any other end stands.
+ * not start as asked, so it ends not started, naming the failure; any other end stands (a run a
+ * signal ended started, and keeps its signal and its words).
  *
  * @param {Outcome} outcome - How the child ended.
  * @param {string | undefined} failure - Why its input could not be fed, if it could not.
@@ -146,13 +148,14 @@ function fedOrNot(outcome: Outcome, failure: string | undefined): Outcome {
   return byKind(outcome, {
     finished: (ended) => (failure === undefined ? ended : { argv: ended.argv, kind: 'not-started', reason: failure }),
     'not-started': stands,
+    signalled: stands,
     'timed-out': stands,
   });
 }
 
 /**
  * Run `argv` to its end or its bound, never through a shell. At the bound the child is killed with
- * `SIGKILL`; a child a signal ended counts as having outlived its bound, as no status is left.
+ * `SIGKILL`; a child a signal ended before it is signalled, with what it wrote.
  *
  * @param {readonly string[]} argv - The command and its arguments.
  * @param {RunOptions} options - Where it runs, its bound and what it reads.

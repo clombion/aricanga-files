@@ -87,8 +87,14 @@ describe('a run read whole', () => {
       new ToolError('planted-tool ended not-started: spawn ENOENT'),
     );
     await expect(ranWhole({ argv: ['planted-tool'], kind: 'timed-out', timeoutMs: 5 }, READS_READ)).rejects.toThrow(
-      new ToolError('planted-tool ended timed-out: it outlived its bound of 5 ms, or a signal ended it'),
+      new ToolError('planted-tool ended timed-out: it outlived its bound of 5 ms'),
     );
+    await expect(
+      ranWhole(
+        { argv: ['planted-tool'], kind: 'signalled', signal: 'SIGSEGV', stderr: 'its crash words', stdout: 'its output' },
+        READS_READ,
+      ),
+    ).rejects.toThrow(new ToolError('planted-tool ended signalled by SIGSEGV\nits stdout:\nits output\nits stderr:\nits crash words'));
   });
 });
 

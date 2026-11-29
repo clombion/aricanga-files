@@ -24,7 +24,7 @@ interface Hunt {
   readonly filters: readonly string[];
 }
 
-/** One copy's result: its seed, its exit status (`NOT_FINISHED` if it did not finish) and its output. */
+/** One copy's result: its seed, its exit status (`NOT_FINISHED` if no status is left: a signal ended it, it outlived its bound, or it could not start) and its output. */
 interface CopyResult {
   readonly seed: number;
   readonly status: number;
@@ -87,7 +87,8 @@ function copyArgv(options: Hunt, index: number): readonly string[] {
 }
 
 /**
- * One copy's result: its status and output when it finished, or how it ended when it did not.
+ * One copy's result: its status and output when it finished; its signal and output when a signal ended
+ * it; how it ended otherwise.
  *
  * @param {Outcome} outcome - How the copy ended.
  * @param {number} seed - The copy's seed.
@@ -98,6 +99,7 @@ function copyResult(outcome: Outcome, seed: number): CopyResult {
   return byKind(outcome, {
     finished: (run) => ({ output: run.stdout + run.stderr, seed, status: run.status }),
     'not-started': unfinished,
+    signalled: (run) => ({ output: `ended by ${run.signal}\n${run.stdout}${run.stderr}`, seed, status: NOT_FINISHED }),
     'timed-out': unfinished,
   });
 }

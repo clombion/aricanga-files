@@ -205,6 +205,7 @@ describe('a run that gives no report', () => {
     [{ argv, kind: 'finished', status: EXIT_BROKEN, stderr: 'bad flag', stdout: '' } as const, 'jscpd exited 2: bad flag'],
     [{ argv, kind: 'timed-out', timeoutMs: 300_000 } as const, 'jscpd ran past 300000 ms'],
     [{ argv, kind: 'not-started', reason: 'not found' } as const, 'jscpd could not start (not found): run `pnpm install`'],
+    [{ argv, kind: 'signalled', signal: 'SIGSEGV', stderr: 'crashed', stdout: 'out ' } as const, 'jscpd ended by SIGSEGV: out crashed'],
     [{ argv, kind: 'finished', status: EXIT_CLEAN, stderr: '', stdout: '' } as const, 'jscpd wrote no report'],
   ] as const)('is a problem of each run: %o', async ([outcome, problem]: readonly [Outcome, string], { expect }) => {
     expect.hasAssertions();

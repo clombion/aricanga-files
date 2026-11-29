@@ -22,4 +22,10 @@ describe("a hunt copy's result", () => {
     const outcome = { argv: ['vitest'], kind: 'timed-out', timeoutMs: BOUND_MS } as const;
     expect(copyResult(outcome, SEED)).toStrictEqual({ output: JSON.stringify(outcome), seed: SEED, status: NOT_FINISHED });
   });
+
+  test('reports a copy a signal ended by its signal, with both its streams', ({ expect }) => {
+    expect.hasAssertions();
+    const outcome = { argv: ['vitest'], kind: 'signalled', signal: 'SIGSEGV', stderr: 'b', stdout: 'a' } as const;
+    expect(copyResult(outcome, SEED)).toStrictEqual({ output: 'ended by SIGSEGV\nab', seed: SEED, status: NOT_FINISHED });
+  });
 });

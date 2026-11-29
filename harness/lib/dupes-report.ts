@@ -118,6 +118,7 @@ function noReport(outcome: Outcome, reported: boolean): string | undefined {
       return reported ? undefined : 'jscpd wrote no report';
     },
     'not-started': (run) => `jscpd could not start (${run.reason}): run \`pnpm install\``,
+    signalled: (run) => `jscpd ended by ${run.signal}: ${run.stdout}${run.stderr}`,
     'timed-out': (run) => `jscpd ran past ${run.timeoutMs} ms`,
   });
 }

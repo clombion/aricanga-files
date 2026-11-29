@@ -5,17 +5,26 @@
  * on any other command.
  */
 
+import { EventEmitter, once } from 'node:events';
 import { Readable, Writable } from 'node:stream';
-import { EventEmitter } from 'node:events';
 import { Scripted } from '#lib/doubles.ts';
 import { Vocabulary } from '#lint-rules/exemptions.ts';
 import { promisify } from 'node:util';
 
 /** One event of a child, as the stand-in plays it. */
-type Step = 'close' | 'enoent' | 'exit' | 'killed' | 'stdin-close' | 'stdin-econnreset' | 'stdin-epipe' | 'stdin-finish';
+type Step = 'close' | 'enoent' | 'exit' | 'killed' | 'signalled' | 'stdin-close' | 'stdin-econnreset' | 'stdin-epipe' | 'stdin-finish';
 
 /** The stand-in's method that plays each step. */
-type Play = 'closes' | 'exits' | 'failsToStart' | 'isKilled' | 'stdinCloses' | 'stdinFinishes' | 'stdinResets' | 'stdinBreaks';
+type Play =
+  | 'closes'
+  | 'exits'
+  | 'failsToStart'
+  | 'isKilled'
+  | 'isSignalled'
+  | 'stdinCloses'
+  | 'stdinFinishes'
+  | 'stdinResets'
+  | 'stdinBreaks';
 
 /** What plays each step: a total table. */
 const PLAYS: Vocabulary<Readonly<Record<Step, Play>>> = new Vocabulary<Readonly<Record<Step, Play>>>({
@@ -23,6 +32,7 @@ const PLAYS: Vocabulary<Readonly<Record<Step, Play>>> = new Vocabulary<Readonly<
   enoent: 'failsToStart',
   exit: 'exits',
   killed: 'isKilled',
+  signalled: 'isSignalled',
   'stdin-close': 'stdinCloses',
   'stdin-econnreset': 'stdinResets',
   'stdin-epipe': 'stdinBreaks',
@@ -74,13 +84,17 @@ class PlayedChild extends EventEmitter {
 
   private pending: ((error?: Readonly<Error>) => void) | undefined;
 
+  private readonly bound: Readonly<AbortSignal> | undefined;
+
   /**
    * A child that plays `steps`, one after another.
    *
    * @param {readonly Step[]} steps - The order of its events.
+   * @param {Readonly<AbortSignal>} [bound] - The run's bound, as `spawn` is handed it.
    */
-  public constructor(steps: readonly Step[]) {
+  public constructor(steps: readonly Step[], bound?: Readonly<AbortSignal>) {
     super();
+    this.bound = bound;
     this.stdin = new Writable({
       write: (_chunk: unknown, _encoding: string, settle: (error?: Readonly<Error>) => void): void => {
         this.pending = settle;
@@ -104,8 +118,24 @@ class PlayedChild extends EventEmitter {
     this.emit('error', new Error('spawn planted ENOENT'));
   }
 
-  /** It is killed at its bound: a signal ends it, with no status. */
-  public isKilled(): void {
+  /**
+   * It is killed at its bound, once the run's bound has aborted: as Node aborts a child by `spawn`'s
+   * signal, it emits `error` (an AbortError), then closes on SIGKILL.
+   *
+   * @returns {Promise<void>} Settles once it has closed.
+   */
+  public async isKilled(): Promise<void> {
+    const { bound } = this;
+    if (bound !== undefined && !bound.aborted) {
+      await once(bound, 'abort');
+    }
+    this.emit('error', Object.assign(new Error('The operation was aborted'), { code: 'ABORT_ERR', name: 'AbortError' }));
+    this.emit('exit', undefined, 'SIGKILL');
+    this.emit('close', undefined, 'SIGKILL');
+  }
+
+  /** A signal ends it before its bound, on its own turn (an OOM kill, a kill from outside): no status. */
+  public isSignalled(): void {
     this.emit('exit', undefined, 'SIGKILL');
     this.emit('close', undefined, 'SIGKILL');
   }
@@ -143,7 +173,7 @@ class PlayedChild extends EventEmitter {
       return;
     }
     await turns(TURNS);
-    this[PLAYS.of(step)]();
+    await this[PLAYS.of(step)]();
     await this.playFrom(steps, index + NEXT);
   }
 
@@ -187,6 +217,7 @@ const ORDERS: Readonly<Record<string, readonly Step[]>> = {
   'unread: EPIPE, exit, close, stdin close': ['stdin-epipe', 'exit', 'close', 'stdin-close'],
   'unread: EPIPE, exit, stdin close, close': ['stdin-epipe', 'exit', 'stdin-close', 'close'],
   'unread: EPIPE, stdin close, exit, close': ['stdin-epipe', 'stdin-close', 'exit', 'close'],
+  'unread: a signal before the bound': ['signalled'],
   'unread: exit, close, EPIPE': ['exit', 'close', 'stdin-epipe'],
   'unread: exit, stdin close, close (no EPIPE)': ['exit', 'stdin-close', 'close'],
   'unread: killed at the bound': ['killed'],
@@ -215,8 +246,12 @@ const CHILD_ORDERS: Scripted<readonly Step[]> = new Scripted<readonly Step[]>(
  * @returns {PlayedChild} The child.
  */
 function played(args: readonly unknown[]): PlayedChild {
-  const [command] = args;
-  return new PlayedChild(CHILD_ORDERS.answer(typeof command === 'string' ? command : JSON.stringify(command)));
+  const [command, , options] = args;
+  const bound =
+    typeof options === 'object' && options !== null && 'signal' in options && options.signal instanceof AbortSignal
+      ? options.signal
+      : undefined;
+  return new PlayedChild(CHILD_ORDERS.answer(typeof command === 'string' ? command : JSON.stringify(command)), bound);
 }
 
 export { CHILD_ORDERS, ORDERS, commandOf, played };

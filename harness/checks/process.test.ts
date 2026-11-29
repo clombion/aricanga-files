@@ -1,6 +1,7 @@
 /**
- * How a bounded run ends: an empty command, a missing binary, a child a signal ends, a bound (each of the last
- * two given input as well), and input the child leaves unread, alone or many at once. Each run goes through tools.ts' `outcomeOf`, as every run outside tools.ts does.
+ * How a bounded run ends: an empty command, a missing binary, a child a signal ends before its bound (with
+ * its signal and its words, given input or not), a bound (given input as well), and input the child leaves
+ * unread, alone or many at once. Each run goes through tools.ts' `outcomeOf`, as every run outside tools.ts does.
  */
 
 import { describe, test } from 'vitest';
@@ -45,6 +46,7 @@ function notStartedBecause(outcome: Outcome): string {
   return byKind(outcome, {
     finished: () => '',
     'not-started': (ended) => ended.reason,
+    signalled: () => '',
     'timed-out': () => '',
   });
 }
@@ -61,14 +63,14 @@ describe('a bounded run', () => {
     expect(notStartedBecause(outcome)).toContain('ENOENT');
   });
 
-  test('of a child a signal ends counts as outliving its bound', async ({ expect }) => {
+  test('of a child a signal ends before its bound is signalled, with its signal and its words', async ({ expect }) => {
     expect.hasAssertions();
-    const outcome = await outcomeOf(['node', '-e', "process.kill(process.pid, 'SIGKILL')"], OPTIONS);
-    expect(outcome).toStrictEqual({
-      argv: ['node', '-e', "process.kill(process.pid, 'SIGKILL')"],
-      kind: 'timed-out',
-      timeoutMs: GENEROUS_MS,
-    });
+    const killed = ['node', '-e', "process.stdout.write('out'); process.kill(process.pid, 'SIGKILL')"];
+    const crashed = ['node', '-e', "process.stderr.write('crash'); process.kill(process.pid, 'SIGSEGV')"];
+    await expect(Promise.all([outcomeOf(killed, OPTIONS), outcomeOf(crashed, OPTIONS)])).resolves.toStrictEqual([
+      { argv: killed, kind: 'signalled', signal: 'SIGKILL', stderr: '', stdout: 'out' },
+      { argv: crashed, kind: 'signalled', signal: 'SIGSEGV', stderr: 'crash', stdout: '' },
+    ]);
   });
 
   test('past its bound is killed and reported as timed out', async ({ expect }) => {
@@ -92,6 +94,18 @@ describe('a bounded run', () => {
 });
 
 describe('a bounded run given input', () => {
+  test('whose child never reads it and a signal then ends is signalled, with its words: the run started', async ({ expect }) => {
+    expect.hasAssertions();
+    const crashed = ['node', '-e', "process.stderr.write('crash'); process.kill(process.pid, 'SIGSEGV')"];
+    await expect(outcomeOf(crashed, { ...OPTIONS, input: UNREAD })).resolves.toStrictEqual({
+      argv: crashed,
+      kind: 'signalled',
+      signal: 'SIGSEGV',
+      stderr: 'crash',
+      stdout: '',
+    });
+  });
+
   test("whose child closes its input unread does not start, naming the pipe's failure", async ({ expect }) => {
     expect.hasAssertions();
     const outcome = await outcomeOf(CLOSES_STDIN, { ...OPTIONS, input: UNREAD });

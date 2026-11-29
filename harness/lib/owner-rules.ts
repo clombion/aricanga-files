@@ -192,7 +192,7 @@ const SHAPES: Vocabulary<RuleShapes> = new Vocabulary<RuleShapes>({
       product: NOBODY,
       'test-infrastructure': NOBODY,
     },
-    why: "every child process is bounded and its outcome is one of three; a CommonJS load (require, createRequire) would reach child_process typed any, so it is the owner's too",
+    why: "every child process is bounded and its outcome is one of four; a CommonJS load (require, createRequire) would reach child_process typed any, so it is the owner's too",
   },
   random: {
     names: [

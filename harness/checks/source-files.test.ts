@@ -21,7 +21,7 @@
  */
 
 import { Accepted, Exemptions } from '#lint-rules/exemptions.ts';
-import { TYPESCRIPT, textOf, textsOf, typescriptGlob, typescriptKind, writeText } from '#lib/source-files.ts';
+import { TYPESCRIPT, listingOutput, textOf, textsOf, typescriptGlob, typescriptKind, writeText } from '#lib/source-files.ts';
 import { describe, test } from 'vitest';
 import {
   isNoSubstitutionTemplateLiteral,
@@ -232,6 +232,16 @@ const FOLDER = 'node_modules/.harness-planted';
 
 /** The planted file, under the ignored folder. */
 const PLANTED = `${FOLDER}/written.txt`;
+
+describe('a listing command that does not finish', () => {
+  test('is refused with its whole outcome: a signal and its words', async ({ expect }) => {
+    expect.hasAssertions();
+    const argv = ['node', '-e', "process.stderr.write('crash'); process.kill(process.pid, 'SIGSEGV')"];
+    await expect(listingOutput(argv, fromRoot(), (outcome) => new Error(outcome))).rejects.toThrow(
+      JSON.stringify({ argv, kind: 'signalled', signal: 'SIGSEGV', stderr: 'crash', stdout: '' }),
+    );
+  });
+});
 
 describe("the fixers' writer", () => {
   test('writes a file that reads back as written', async ({ expect }) => {

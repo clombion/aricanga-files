@@ -187,6 +187,7 @@ async function listingOutput(argv: readonly string[], root: string, refuse: (out
   return byKind(ended, {
     finished: (run) => (succeeded(run) ? run.stdout : refused(run)),
     'not-started': refused,
+    signalled: refused,
     'timed-out': refused,
   });
 }

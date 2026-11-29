@@ -1,8 +1,6 @@
 /**
- * Runs the project's locked tools from the checks, bounded, on the repository or on a planted
- * project: a throwaway tree holding copies of this repository's configuration, so a planted
- * violation meets the tools under the configuration the gate uses.
- * Its `bin` makes it the one module of the harness that names a locked binary's path; that no module
+ * Runs the project's locked tools from the checks, bounded, on the repository or on a planted project
+ * (a throwaway tree holding copies of this repository's configuration). Its `bin` makes it the one module of the harness that names a locked binary's path; that no module
  * but this one runs a locked binary is the spawn check's (`spawns.scan.ts`).
  * It runs a command in an environment untied from this run (`isolatedEnv`): to its end
  * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once). A locked
@@ -120,7 +118,7 @@ async function outcomesOf(argvs: readonly (readonly string[])[], options: Outcom
 }
 
 /**
- * Run a tool to its end, throwing if it could not start or outlived its bound.
+ * Run a tool to its end, throwing how it ended if it did not finish (signalled, timed out, not started).
  *
  * @param {readonly string[]} argv - The command and its arguments.
  * @param {ToolOptions} options - Where it runs, what it reads, and variables added to `isolatedEnv()`.
@@ -134,6 +132,7 @@ async function finished(argv: readonly string[], options: ToolOptions): Promise<
   return byKind(ended, {
     finished: (done) => done,
     'not-started': unfinished,
+    signalled: unfinished,
     'timed-out': unfinished,
   });
 }
