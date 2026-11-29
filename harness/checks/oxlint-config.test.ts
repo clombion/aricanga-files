@@ -139,17 +139,22 @@ describe('the oxlint configuration of a population with no mechanics', () => {
 describe('the repository', () => {
   test("loads oxlint's and knip's configurations, typed, from the root modules the tasks name", async ({ expect }) => {
     expect.hasAssertions();
-    const [oxlint, knip] = await Promise.all([oxlintConfig(), knipConfig()]);
+    const [oxlint, knip, oxlintModule, knipModule] = await Promise.all([
+      oxlintConfig(),
+      knipConfig(),
+      import('#root/oxlint.config.ts'),
+      import('#root/knip.config.ts'),
+    ]);
     expect([
       import.meta.resolve('#root/oxlint.config.ts'),
       import.meta.resolve('#root/knip.config.ts'),
-      typeof oxlint.rules,
-      typeof knip.workspaces,
+      JSON.stringify(oxlint),
+      JSON.stringify(knip),
     ]).toStrictEqual([
       new URL(ROOT_CONFIG_MODULES.oxlint, ROOT_URL).href,
       new URL(ROOT_CONFIG_MODULES.knip, ROOT_URL).href,
-      'object',
-      'object',
+      JSON.stringify(oxlintModule.default),
+      JSON.stringify(knipModule.default),
     ]);
   });
 
