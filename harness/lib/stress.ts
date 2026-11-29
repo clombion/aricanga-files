@@ -5,13 +5,12 @@
  * printed so a failing hunt replays exactly.
  */
 
-import { bin, isolatedEnv } from './tools.ts';
+import { bin, outcomesOf } from './tools.ts';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import type { Outcome } from './process.ts';
 import { REPO_ROOT } from './paths.ts';
 import { byKind } from './by-kind.ts';
 import { randomInt } from 'node:crypto';
-import { runConcurrently } from './process.ts';
 
 /** One hunt: where it runs, the base seed, how many copies run at once and how often each test repeats. */
 interface Hunt {
@@ -110,8 +109,8 @@ function copyResult(outcome: Outcome, seed: number): CopyResult {
  */
 async function hunt(options: Hunt): Promise<readonly CopyResult[]> {
   const argvs = Array.from({ length: options.copies }, (_unused, index) => copyArgv(options, index));
-  const outcomes = await runConcurrently(argvs, { cwd: options.root, env: isolatedEnv(), timeoutMs: COPY_TIMEOUT_MS });
-  return outcomes.map((outcome, index) => copyResult(outcome, options.seed + index));
+  const ended = await outcomesOf(argvs, { cwd: options.root, timeoutMs: COPY_TIMEOUT_MS });
+  return ended.map((outcome, index) => copyResult(outcome, options.seed + index));
 }
 
 /**

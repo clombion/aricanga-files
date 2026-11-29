@@ -156,22 +156,5 @@ async function run(argv: readonly string[], options: RunOptions): Promise<Outcom
   return fedOrNot(outcome ?? { argv, kind: 'timed-out', timeoutMs: options.timeoutMs }, piped.failure);
 }
 
-/**
- * Run every `argv` at once, each bounded on its own.
- *
- * @param {readonly (readonly string[])[]} argvs - The commands and their arguments.
- * @param {RunOptions} options - Where they run, each one's bound and what they read.
- * @returns {Promise<Outcome[]>} How each ended, in the order given.
- */
-async function runConcurrently(argvs: readonly (readonly string[])[], options: RunOptions): Promise<Outcome[]> {
-  const outcomes = await Promise.all(
-    argvs.map(async (argv) => {
-      const outcome = await run(argv, options);
-      return outcome;
-    }),
-  );
-  return outcomes;
-}
-
-export { environment, run, runConcurrently };
+export { environment, run };
 export type { Finished, Outcome };

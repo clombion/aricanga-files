@@ -162,6 +162,11 @@ const CLAIMS: readonly Claim[] = [
     probe: probe(/\bstylelint\.lint\(/u, `${HARNESS_LIB}stylesheets.ts`, HARNESS_MODULES),
   },
   {
+    clause: 'The one module of the harness that spawns a locked binary',
+    path: `${HARNESS_LIB}tools.ts`,
+    probe: probe(/^function bin\(name: string\): string \{$/mu, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
+  },
+  {
     clause: 'The one owner of starting a child process',
     path: `${HARNESS_LIB}process.ts`,
     probe: probe(/^import .* from 'node:child_process';$/mu, `${HARNESS_LIB}process.ts`),

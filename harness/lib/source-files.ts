@@ -10,10 +10,9 @@ import { Accepted, Vocabulary } from '#lint-rules/exemptions.ts';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { REPO_ROOT } from './paths.ts';
 import { byKind } from './by-kind.ts';
-import { isolatedEnv } from './tools.ts';
+import { outcomeOf } from './tools.ts';
 import path from 'node:path';
 import { providedFor } from './provided.ts';
-import { run } from './process.ts';
 import { succeeded } from './exit-status.ts';
 
 /** A suffix's leading dot. */
@@ -181,12 +180,12 @@ function perRoot<Value>(compute: (root: string) => Promise<Value>): (root: strin
  * @returns {Promise<string>} Its standard output.
  */
 async function listingOutput(argv: readonly string[], root: string, refuse: (outcome: string) => Error): Promise<string> {
-  const outcome = await run(argv, { cwd: root, env: isolatedEnv(), timeoutMs: LISTING_TIMEOUT_MS });
-  const refused = (ended: unknown): never => {
-    throw refuse(JSON.stringify(ended));
+  const ended = await outcomeOf(argv, { cwd: root, timeoutMs: LISTING_TIMEOUT_MS });
+  const refused = (run: unknown): never => {
+    throw refuse(JSON.stringify(run));
   };
-  return byKind(outcome, {
-    finished: (ended) => (succeeded(ended) ? ended.stdout : refused(ended)),
+  return byKind(ended, {
+    finished: (run) => (succeeded(run) ? run.stdout : refused(run)),
     'not-started': refused,
     'timed-out': refused,
   });

@@ -4,13 +4,13 @@
  */
 
 import { REPO_ROOT, fromRoot } from '#lib/paths.ts';
+import { bin, finished } from '#lib/tools.ts';
 import { heldFiles, typescriptFiles } from '#lib/scope.ts';
 import { list, object, parsed, stringOf } from '#lib/config.ts';
 import { HARNESS_CHECKS } from '#lib/test-globs.ts';
 import type { Resolver } from './doc-references.resolve.ts';
 import type { Span } from '#lib/docs.ts';
 import { access } from 'node:fs/promises';
-import { finished } from '#lib/tools.ts';
 import { namedPackages } from './doc-references.packages.ts';
 import { spanProblems } from './doc-references.resolve.ts';
 import { textsOf } from '#lib/source-files.ts';
@@ -111,7 +111,7 @@ async function quotedValues(): Promise<ReadonlySet<string>> {
  * @returns {Promise<ReadonlySet<string>>} The rule ids.
  */
 async function oxlintRuleIds(): Promise<ReadonlySet<string>> {
-  const done = await finished([fromRoot('node_modules', '.bin', 'oxlint'), '--rules', '--format=json'], { cwd: REPO_ROOT });
+  const done = await finished([bin('oxlint'), '--rules', '--format=json'], { cwd: REPO_ROOT });
   const rules = list(parsed(done.stdout, "oxlint's rule listing"), "oxlint's rule listing");
   return new Set(
     rules.map((entry) => {

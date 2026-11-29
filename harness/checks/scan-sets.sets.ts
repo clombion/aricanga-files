@@ -1,8 +1,8 @@
 /** The scan sets of the `scan-sets` check: the files each tool reaches, read from the tool where it reports them, and knip's from its loaded configuration's globs (knip reports no project list; 1b plan D15). */
 
 import type { Dir, MemberDir } from '#lib/package-dirs.ts';
-import { Project, finished } from '#lib/tools.ts';
-import { REPO_ROOT, fromRoot, relative } from '#lib/paths.ts';
+import { Project, bin, finished } from '#lib/tools.ts';
+import { REPO_ROOT, relative } from '#lib/paths.ts';
 import { dirOfImporter, nearestOf } from '#lib/package-dirs.ts';
 import { textsOf, tracked } from '#lib/source-files.ts';
 import { ConfigError } from '#lib/config.ts';
@@ -149,7 +149,7 @@ async function projectMembers(): Promise<ReadonlyMap<string, ReadonlySet<string>
   const [all, held] = await Promise.all([projects(), population()]);
   const members = await Promise.all(
     all.map(async (project) => {
-      const done = await finished([fromRoot('node_modules', '.bin', 'tsc'), '--listFilesOnly', '-p', project], { cwd: REPO_ROOT });
+      const done = await finished([bin('tsc'), '--listFilesOnly', '-p', project], { cwd: REPO_ROOT });
       return [
         project,
         heldByProject(

@@ -2,6 +2,9 @@
  * Runs the project's locked tools from the checks, bounded, on the repository or on a planted
  * project: a throwaway tree holding copies of this repository's configuration, so a planted
  * violation meets the tools under the configuration the gate uses.
+ * The one module of the harness that spawns a locked binary: `bin` names its `node_modules/.bin` path.
+ * It runs a command in an environment untied from this run (`isolatedEnv`): to its end
+ * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once).
  */
 
 import type { Finished, Outcome } from './process.ts';
@@ -27,6 +30,11 @@ interface ToolOptions {
   readonly input?: string;
 }
 
+/** Where a command runs, what it reads, and its bound; the bound defaults to a tool run's. */
+interface OutcomeOptions extends ToolOptions {
+  readonly timeoutMs?: number;
+}
+
 /** What a planted project holds besides its plants. */
 interface ProjectOptions {
   /** Repository files and directories copied into the project. */
@@ -47,6 +55,35 @@ function isolatedEnv(extra: Readonly<Record<string, string>> = {}): Record<strin
 }
 
 /**
+ * Run a command to its end or its bound, keeping how it ended.
+ *
+ * @param {readonly string[]} argv - The command and its arguments.
+ * @param {OutcomeOptions} options - Where it runs, what it reads and its bound; the environment defaults to `isolatedEnv()`.
+ * @returns {Promise<Outcome>} How it ended.
+ */
+async function outcomeOf(argv: readonly string[], options: OutcomeOptions): Promise<Outcome> {
+  const ended = await run(argv, { env: options.env ?? isolatedEnv(), timeoutMs: TIMEOUT_MS, ...options });
+  return ended;
+}
+
+/**
+ * Run every command at once, each bounded on its own, keeping how each ended.
+ *
+ * @param {readonly (readonly string[])[]} argvs - The commands and their arguments.
+ * @param {OutcomeOptions} options - Where they run, what they read and each one's bound.
+ * @returns {Promise<readonly Outcome[]>} How each ended, in the order given.
+ */
+async function outcomesOf(argvs: readonly (readonly string[])[], options: OutcomeOptions): Promise<readonly Outcome[]> {
+  const ended = await Promise.all(
+    argvs.map(async (argv) => {
+      const one = await outcomeOf(argv, options);
+      return one;
+    }),
+  );
+  return ended;
+}
+
+/**
  * Run a tool to its end, throwing if it could not start or outlived its bound.
  *
  * @param {readonly string[]} argv - The command and its arguments.
@@ -54,12 +91,12 @@ function isolatedEnv(extra: Readonly<Record<string, string>> = {}): Record<strin
  * @returns {Promise<Finished>} The finished run.
  */
 async function finished(argv: readonly string[], options: ToolOptions): Promise<Finished> {
-  const outcome = await run(argv, { env: options.env ?? isolatedEnv(), timeoutMs: TIMEOUT_MS, ...options });
-  const unfinished = (ended: Outcome): never => {
-    throw new ToolError(`${argv.join(' ')} did not finish: ${JSON.stringify(ended)}`);
+  const ended = await outcomeOf(argv, options);
+  const unfinished = (stopped: Outcome): never => {
+    throw new ToolError(`${argv.join(' ')} did not finish: ${JSON.stringify(stopped)}`);
   };
-  return byKind(outcome, {
-    finished: (ended) => ended,
+  return byKind(ended, {
+    finished: (done) => done,
     'not-started': unfinished,
     'timed-out': unfinished,
   });
@@ -196,4 +233,4 @@ class Project {
 }
 
 export { ToolError } from './tool-error.ts';
-export { bin, finished, isolatedEnv, Project };
+export { bin, finished, isolatedEnv, outcomeOf, outcomesOf, Project };
