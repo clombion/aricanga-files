@@ -130,8 +130,16 @@ describe("a claim of a tool's one runner", () => {
       CLAIMS.find((claim) => claim.clause === clause),
       clause,
     ).probe;
-    const spellings = [`bin('${tool}')`, `project.tool('${tool}', 'x')`, `fromRoot('node_modules', '.bin', '${tool}')`, `bin('${tool}x')`];
-    expect(spellings.map((spelling) => pattern.test(spelling))).toStrictEqual([true, true, true, false]);
+    const spellings = [
+      `bin('${tool}')`,
+      `tool('${tool}', ['x'], { cwd, expected: SUCCEEDS })`,
+      `project.tool(SUCCEEDS, '${tool}', 'x')`,
+      `project.tool(vitestReport(project, 'report.json'), '${tool}', 'x')`,
+      `fromRoot('node_modules', '.bin', '${tool}')`,
+      `bin('${tool}x')`,
+      `tool('${tool}x', [], { cwd, expected: SUCCEEDS })`,
+    ];
+    expect(spellings.map((spelling) => pattern.test(spelling))).toStrictEqual([true, true, true, true, true, false, false]);
   });
 });
 

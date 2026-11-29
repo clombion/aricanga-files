@@ -1,7 +1,7 @@
 /** The scan sets of the `scan-sets` check: the files each tool reaches, read from the tool where it reports them, and knip's from its loaded configuration's globs (knip reports no project list; 1b plan D15). */
 
 import type { Dir, MemberDir } from '#lib/package-dirs.ts';
-import { Project, bin, finished } from '#lib/tools.ts';
+import { Project, clean, findings, tool } from '#lib/tools.ts';
 import { REPO_ROOT, relative } from '#lib/paths.ts';
 import { dirOfImporter, nearestOf } from '#lib/package-dirs.ts';
 import { textsOf, tracked } from '#lib/source-files.ts';
@@ -25,6 +25,9 @@ function lines(stdout: string): readonly string[] {
   return stdout.split('\n').filter((line) => line !== '');
 }
 
+/** What the scan expects of `tsc --listFilesOnly`: it exits clean, each line a path it reads, read relative to the root. */
+const LISTED = clean((done) => lines(done.stdout).map((path) => relative(path)));
+
 /**
  * The files oxlint lints in the checkout, from its own listing as the lint task runs it (`lintedFiles`).
  *
@@ -32,7 +35,7 @@ function lines(stdout: string): readonly string[] {
  */
 async function oxlintFiles(): Promise<ReadonlySet<string>> {
   const listed = await lintedFiles(REPO_ROOT);
-  return new Set(listed.files);
+  return new Set(listed);
 }
 
 /**
@@ -48,8 +51,19 @@ async function oxfmtFiles(files: readonly string[]): Promise<ReadonlySet<string>
   try {
     const texts = await textsOf(files);
     await project.writeAll(texts.map(([path, text]: readonly [string, string]) => [path, text + UNFORMATTED] as const));
-    const done = await project.tool('oxfmt', '--list-different');
-    return new Set(lines(done.stdout));
+    const planted = new Set(files);
+    const listing = await project.tool(
+      findings((done) => {
+        const different = lines(done.stdout);
+        if (different.some((path) => !planted.has(path))) {
+          throw new Error(`oxfmt listed what it was not given: ${different.filter((path) => !planted.has(path)).join(', ')}`);
+        }
+        return different;
+      }),
+      'oxfmt',
+      '--list-different',
+    );
+    return new Set(listing);
   } finally {
     await project.remove();
   }
@@ -149,15 +163,8 @@ async function projectMembers(): Promise<ReadonlyMap<string, ReadonlySet<string>
   const [all, held] = await Promise.all([projects(), population()]);
   const members = await Promise.all(
     all.map(async (project) => {
-      const done = await finished([bin('tsc'), '--listFilesOnly', '-p', project], { cwd: REPO_ROOT });
-      return [
-        project,
-        heldByProject(
-          held,
-          project,
-          lines(done.stdout).map((path) => relative(path)),
-        ),
-      ] as const;
+      const listed = await tool('tsc', ['--listFilesOnly', '-p', project], { cwd: REPO_ROOT, expected: LISTED });
+      return [project, heldByProject(held, project, listed)] as const;
     }),
   );
   return new Map(members);

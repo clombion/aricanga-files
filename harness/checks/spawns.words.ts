@@ -5,6 +5,7 @@
  * run, read by the task grammar (`runOfWords`) as a task's command is.
  */
 
+import { Accepted, Vocabulary } from '#lint-rules/exemptions.ts';
 import type { CallExpression, Node, SourceFile } from 'typescript/unstable/ast';
 import { chain, nodes } from '#lib/ts-source.ts';
 import {
@@ -17,7 +18,6 @@ import {
   isVariableDeclaration,
 } from 'typescript/unstable/ast/is';
 import { isInstalled, runOfWords } from '#lib/task-grammar.ts';
-import { Accepted } from '#lint-rules/exemptions.ts';
 
 /** The calls that join a path from their arguments, by their last name. */
 const JOINERS = new Accepted(['fromRoot', 'join', 'resolve']);
@@ -33,6 +33,16 @@ const WRAPPED_WORDS = 3;
 
 /** The index of a list's first entry. */
 const FIRST = 0;
+
+/** How many arguments an expectation is, and an expectation and an input. */
+const EXPECTATION = 1;
+const EXPECTATION_AND_INPUT = 2;
+
+/**
+ * How many arguments a project's command method takes before its command's words: the expectation
+ * it reads the run by, and `runWithInput`'s input after it.
+ */
+const BEFORE_COMMAND = new Vocabulary({ run: EXPECTATION, runWithInput: EXPECTATION_AND_INPUT });
 
 /**
  * A string a node spells literally, or undefined.
@@ -102,8 +112,8 @@ function leadingWords(elements: readonly Node[]): readonly string[] {
 
 /**
  * The leading words of the command a runner's call is handed: its first argument's elements (an
- * array literal, or a name the module binds to one), or its arguments (a project's `run('vitest',
- * 'run')`), up to the first the scan cannot read.
+ * array literal, or a name the module binds to one), or its arguments, past a project's expectation
+ * and input (a project's `run(SUCCEEDS, 'vitest', 'run')`), up to the first the scan cannot read.
  *
  * @param {CallExpression} call - The call.
  * @param {ReadonlyMap<string, Node>} arrays - The module's names bound to array literals.
@@ -112,7 +122,10 @@ function leadingWords(elements: readonly Node[]): readonly string[] {
 function commandWords(call: CallExpression, arrays: ReadonlyMap<string, Node>): Words {
   const [given] = call.arguments;
   const argument = given !== undefined && isIdentifier(given) ? (arrays.get(given.text) ?? given) : given;
-  const elements = argument !== undefined && isArrayLiteralExpression(argument) ? argument.elements : call.arguments;
+  const names = chain(call.expression) ?? [];
+  const method = names.length > LAST ? names.at(-LAST) : undefined;
+  const before = BEFORE_COMMAND.has(method) ? BEFORE_COMMAND.of(method) : NONE;
+  const elements = argument !== undefined && isArrayLiteralExpression(argument) ? argument.elements : call.arguments.slice(before);
   const words = leadingWords(elements);
   if (words.length > NONE) {
     return { kind: 'words', words };

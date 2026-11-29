@@ -11,10 +11,9 @@
 import { COVERAGE_DIR, DEBT, fileCoverage, floorProblems, gateReport, main, shortfalls } from '#lib/coverage.ts';
 import { CountedExemptions, site } from '#lint-rules/exemptions.ts';
 import { EXIT_FAILURE, EXIT_SUCCESS } from '#lib/output.ts';
+import { Project, SUCCEEDS } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
-import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import type { FileCoverage } from '#lib/coverage.ts';
-import { Project } from '#lib/tools.ts';
 import { gateCoverage } from './gate-config.ts';
 import { join } from 'node:path/posix';
 import { tracked } from '#lib/source-files.ts';
@@ -53,10 +52,7 @@ async function planted(tests: string): Promise<readonly FileCoverage[]> {
       ['src/uncalled.ts', UNCALLED],
       ['tests/plant.test.ts', tests],
     ]);
-    const done = await project.tool('vitest', 'run', '--coverage');
-    if (done.status !== EXIT_CLEAN) {
-      throw new Error(`the planted project's tests failed: ${done.stdout}${done.stderr}`);
-    }
+    await project.tool(SUCCEEDS, 'vitest', 'run', '--coverage');
     const report = await gateReport(join(project.root, 'coverage'));
     return fileCoverage(report, project.root);
   } finally {

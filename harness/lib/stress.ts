@@ -103,14 +103,25 @@ function copyResult(outcome: Outcome, seed: number): CopyResult {
 }
 
 /**
+ * Run every copy of a hunt at once, keeping how each ended.
+ *
+ * @param {Hunt} options - The hunt.
+ * @returns {Promise<readonly Outcome[]>} How each copy ended, in copy order.
+ */
+async function huntOutcomes(options: Hunt): Promise<readonly Outcome[]> {
+  const argvs = Array.from({ length: options.copies }, (_unused, index) => copyArgv(options, index));
+  const ended = await outcomesOf(argvs, { cwd: options.root, timeoutMs: COPY_TIMEOUT_MS });
+  return ended;
+}
+
+/**
  * Run every copy of a hunt at once.
  *
  * @param {Hunt} options - The hunt.
  * @returns {Promise<readonly CopyResult[]>} Each copy's result, in copy order.
  */
 async function hunt(options: Hunt): Promise<readonly CopyResult[]> {
-  const argvs = Array.from({ length: options.copies }, (_unused, index) => copyArgv(options, index));
-  const ended = await outcomesOf(argvs, { cwd: options.root, timeoutMs: COPY_TIMEOUT_MS });
+  const ended = await huntOutcomes(options);
   return ended.map((outcome, index) => copyResult(outcome, options.seed + index));
 }
 
@@ -161,5 +172,5 @@ function huntOf(args: readonly string[]): Hunt {
   };
 }
 
-export { copyResult, hunt, huntOf, NOT_FINISHED };
+export { copyResult, hunt, huntOf, huntOutcomes, NOT_FINISHED };
 export type { CopyResult, Hunt };

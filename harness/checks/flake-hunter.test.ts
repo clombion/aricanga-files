@@ -8,11 +8,13 @@
  */
 
 import { describe, test } from 'vitest';
-import { hunt, huntOf } from '#lib/stress.ts';
+import { hunt, huntOf, huntOutcomes } from '#lib/stress.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import type { Hunt } from '#lib/stress.ts';
 import { Project } from '#lib/tools.ts';
 import { ROOT_CONFIG_MODULES } from '#lib/config-modules.ts';
+import { VITEST_SUMMARY } from '#lib/planted-vitest.ts';
+import { ranWhole } from '#lib/ran-whole.ts';
 
 const HARNESS_ID = 'flake-hunter';
 
@@ -64,10 +66,16 @@ async function plainAndHunted(file: string): Promise<readonly [number, readonly 
   try {
     await project.write('vitest.config.ts', CONFIG);
     await project.writeAll(Object.entries(PLANTS));
-    const plain = await project.tool('vitest', 'run', '--root', project.root, '--config', 'vitest.config.ts', file);
+    const plain = await project.tool(VITEST_SUMMARY, 'vitest', 'run', '--root', project.root, '--config', 'vitest.config.ts', file);
     const options: Hunt = { config: 'vitest.config.ts', copies: COPIES, filters: [file], repeats: REPEATS, root: project.root, seed: SEED };
-    const hunted = await hunt(options);
-    return [plain.status, hunted.map((result) => result.status)];
+    const ended = await huntOutcomes(options);
+    const hunted = await Promise.all(
+      ended.map(async (outcome) => {
+        const status = await ranWhole(outcome, VITEST_SUMMARY);
+        return status;
+      }),
+    );
+    return [plain, hunted];
   } finally {
     await project.remove();
   }
@@ -92,6 +100,33 @@ describe('the flake hunter, on planted specs', () => {
     expect.hasAssertions();
     const cleanCopies = Array.from({ length: COPIES }, () => EXIT_CLEAN);
     await expect(plainAndHunted('independent.test.ts')).resolves.toStrictEqual([EXIT_CLEAN, cleanCopies]);
+  });
+});
+
+describe("the stress script's hunt", () => {
+  test("reports each copy by its own seed, with its status and Vitest's words", async ({ expect }) => {
+    expect.hasAssertions();
+    const project = await Project.create();
+    try {
+      await project.write('vitest.config.ts', CONFIG);
+      await project.writeAll(Object.entries(PLANTS));
+      const options: Hunt = {
+        config: 'vitest.config.ts',
+        copies: COPIES,
+        filters: ['independent.test.ts'],
+        repeats: REPEATS,
+        root: project.root,
+        seed: SEED,
+      };
+      const results = await hunt(options);
+      const words = results.map((result) => result.output).join('\n');
+      expect(
+        results.map((result) => [result.seed, result.status, result.output.includes(' passed')]),
+        words,
+      ).toStrictEqual(Array.from({ length: COPIES }, (_unused, index) => [SEED + index, EXIT_CLEAN, true]));
+    } finally {
+      await project.remove();
+    }
   });
 });
 

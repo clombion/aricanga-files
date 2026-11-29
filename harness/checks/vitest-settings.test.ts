@@ -16,10 +16,10 @@
  */
 
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
+import { PLANTED_VITEST_COPIES, vitestReport } from '#lib/planted-vitest.ts';
 import { describe, test } from 'vitest';
 import { gateTest, projectsOf, testOf } from './gate-config.ts';
-import { list, object, parsed, stringOf } from '#lib/config.ts';
-import { PLANTED_VITEST_COPIES } from '#lib/planted-vitest.ts';
+import { list, object, stringOf } from '#lib/config.ts';
 import { Project } from '#lib/tools.ts';
 import { configOf } from '#lib/vitest-config.ts';
 import { fromRoot } from '#lib/paths.ts';
@@ -198,7 +198,8 @@ async function run(plant: Plant, overrides: Overrides): Promise<PlantRun> {
     const copies = copiesOf(plant);
     await project.write('vitest.planted.config.mts', plantedConfig([...copies.values()], overrides));
     await project.writeAll([[APP_CONFIG, 'export default {};\n'], ...[...copies.values()].map((path) => [path, plant.text] as const)]);
-    const done = await project.tool(
+    const planted = await project.tool(
+      vitestReport(project, 'report.json'),
       'vitest',
       'run',
       '--config',
@@ -206,7 +207,7 @@ async function run(plant: Plant, overrides: Overrides): Promise<PlantRun> {
       '--reporter=json',
       '--outputFile=report.json',
     );
-    return { files: endings(parsed(await project.read('report.json'), 'the Vitest report'), copies), status: done.status };
+    return { files: endings(planted.report, copies), status: planted.status };
   } finally {
     await project.remove();
   }

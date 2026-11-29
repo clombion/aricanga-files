@@ -7,6 +7,7 @@
  * members' sources compile under this tsconfig, not their own project's; an error outside every fixture is reported.
  */
 
+import { EXIT_CLEAN, EXIT_FINDINGS, succeeded } from './exit-status.ts';
 import { object, stringOf } from './config.ts';
 import { FixtureError } from './fixture-error.ts';
 import { HARNESS_LINT_RULES } from './test-globs.ts';
@@ -16,7 +17,6 @@ import { TYPESCRIPT } from './source-files.ts';
 import { fromRoot } from './paths.ts';
 import { isEmpty } from './lists.ts';
 import path from 'node:path';
-import { succeeded } from './exit-status.ts';
 
 /** A compiler error: the file it is in, relative to the planted project (`''` for one tsc reports on no file), and its code. */
 interface CompileError {
@@ -112,8 +112,15 @@ function compileErrorsOf(status: number, stdout: string, stderr: string): readon
  * @returns {Promise<readonly CompileError[]>} The compiler's errors.
  */
 async function compilePlanted(project: Readonly<Project>): Promise<readonly CompileError[]> {
-  const done = await project.tool('tsc', '-p', 'tsconfig.json', '--pretty', 'false');
-  return compileErrorsOf(done.status, done.stdout, done.stderr);
+  const errors = await project.tool(
+    { read: (done) => compileErrorsOf(done.status, done.stdout, done.stderr), statuses: [EXIT_CLEAN, EXIT_FINDINGS] },
+    'tsc',
+    '-p',
+    'tsconfig.json',
+    '--pretty',
+    'false',
+  );
+  return errors;
 }
 
 export { compileErrorsOf, compilePlanted, plantedTsconfig };

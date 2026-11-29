@@ -93,14 +93,14 @@ function probe(pattern: Readonly<RegExp>, owner: string, scope: ProbeScope = EVE
 
 /**
  * A probe pattern of a run of a locked tool, by the tool's name in every spelling of a run of it:
- * its binary resolved (`bin('<tool>')`), a planted project's run (`.tool('<tool>'`), and its
- * `.bin` path joined.
+ * its binary resolved (`bin('<tool>')`), a run read whole (`tool('<tool>'`), a planted project's run
+ * after the expectation it is read by (`.tool(SUCCEEDS, '<tool>'`), and its `.bin` path joined.
  *
  * @param {string} tool - The tool's binary.
  * @returns {RegExp} The pattern.
  */
 function runsTool(tool: string): RegExp {
-  return new RegExp(String.raw`(?:\bbin\(|\.tool\(|'\.bin',\s*)'${tool}'`, 'u');
+  return new RegExp(String.raw`(?:\bbin\(|\btool\((?:[\w.]+(?:\([^()]*\))?,\s*)?|'\.bin',\s*)'${tool}'`, 'u');
 }
 
 /** Every registered claim. */

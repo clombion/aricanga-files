@@ -2,8 +2,9 @@
  * The scan of the spawn check: every place a module other than `tools.ts` runs a locked binary
  * itself, keyed on the task grammar's locked binaries (`lockedBinaries`). It reads each module's
  * syntax tree for a `.bin` path written or joined by hand (a substituted template's literal parts
- * included); a command handed to a runner (`run`, `finished`, `outcomeOf`, a child-process call, a
- * project's `run`) whose leading literal words the task grammar reads (`runOfWords`) as a locked
+ * included); a command handed to a runner (`run`, `finished`, `outcomeOf`, `whole`, a child-process
+ * call, a project's `run` or `runWithInput`, past the expectation and input they take first) whose
+ * leading literal words the task grammar reads (`runOfWords`) as a locked
  * binary's run, or as a refused command that runs one wrapped or by a path of its own (`pnpm exec`,
  * `npx`, `node` of an installed entry, an absolute path), as in a task; and a command handed to
  * process.ts' `run` whose first word is no literal, which may be any binary, resolved or not; and a
@@ -34,6 +35,8 @@ const RUNNERS = new Accepted([
   'finished',
   'outcomeOf',
   'outcomesOf',
+  'whole',
+  'runWithInput',
   'spawn',
   'spawnSync',
   'exec',

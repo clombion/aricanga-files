@@ -96,7 +96,7 @@ async function failedRepoRuns(): Promise<readonly string[]> {
     const run = await knip(REPO_ROOT, args);
     return run;
   });
-  return done.filter((run) => run.status !== EXIT_CLEAN).map((run) => run.stdout + run.stderr);
+  return done.filter((run) => run.status !== EXIT_CLEAN).map((run) => run.output);
 }
 
 const CLEAN = {

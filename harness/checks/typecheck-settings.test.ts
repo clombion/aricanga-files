@@ -19,6 +19,7 @@ import { isTypeScript, textsOf, tracked } from '#lib/source-files.ts';
 import { HARNESS_LINT_RULES } from '#lib/test-globs.ts';
 import { Project } from '#lib/tools.ts';
 import type { Setting } from './typecheck-settings.plants.ts';
+import { TSC_RUN } from '#lib/projects.ts';
 
 const HARNESS_ID = 'typecheck-settings';
 
@@ -107,7 +108,7 @@ async function typecheck(overrides: Readonly<Record<string, Setting>>): Promise<
   const project = await Project.create({ copies: ['tsconfig.base.json'], linkModules: false });
   try {
     await plantAll(project, overrides);
-    const done = await project.tool('tsc', '--noEmit', '-p', 'tsconfig.json', '--pretty', 'false');
+    const done = await project.tool(TSC_RUN, 'tsc', '--noEmit', '-p', 'tsconfig.json', '--pretty', 'false');
     const configErrors = done.stdout.split('\n').filter((line) => line.startsWith('tsconfig.json'));
     if (configErrors.some(Boolean)) {
       throw new Error(`the planted config is refused: ${configErrors.join('; ')}`);

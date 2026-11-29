@@ -1,15 +1,35 @@
 /**
  * The TypeScript projects the gate type-checks: every held `tsconfig*.json` but the shared base,
- * derived from the listing so a new project is checked the moment it exists.
+ * derived from the listing so a new project is checked the moment it exists; and a tsc run read
+ * whole (`TSC_RUN`), which every run of the locked tsc is read by.
  */
 
-import { bin, finished } from './tools.ts';
+import { EXIT_CLEAN, EXIT_FINDINGS } from './exit-status.ts';
+import type { Expected } from './ran-whole.ts';
 import type { Finished } from './process.ts';
 import { heldFiles } from './scope.ts';
+import { tool } from './tools.ts';
 
 const BASE = 'tsconfig.base.json';
 
 const PROJECT = /(?:^|\/)tsconfig(?:\.[a-z]+)?\.json$/u;
+
+/** A diagnostic line of tsc's plain output (`--pretty false`): `file(line,col): error TSnnnn: …`, or `error TSnnnn: …` on no file. */
+const DIAGNOSTIC = /^(?:.+\(\d+,\d+\): )?error TS\d+: /mu;
+
+/**
+ * What a check expects of a tsc run: clean, or failing with a diagnostic it names; a failing run
+ * that names none (a tsc that could not run) is refused with its words.
+ */
+const TSC_RUN: Expected<Finished> = {
+  read: (done) => {
+    if (done.status === EXIT_FINDINGS && !DIAGNOSTIC.test(done.stdout)) {
+      throw new Error('tsc failed and names no diagnostic');
+    }
+    return done;
+  },
+  statuses: [EXIT_CLEAN, EXIT_FINDINGS],
+};
 
 /**
  * Every held TypeScript project file.
@@ -29,8 +49,8 @@ async function projects(): Promise<readonly string[]> {
  * @returns {Promise<Finished>} The finished run.
  */
 async function typecheckProject(project: string, root: string): Promise<Finished> {
-  const outcome = await finished([bin('tsc'), '--noEmit', '-p', project], { cwd: root });
-  return outcome;
+  const done = await tool('tsc', ['--noEmit', '-p', project], { cwd: root, expected: TSC_RUN });
+  return done;
 }
 
-export { projects, typecheckProject };
+export { projects, TSC_RUN, typecheckProject };

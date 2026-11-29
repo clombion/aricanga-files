@@ -7,10 +7,10 @@
  * plugin writes a file into its app fails while one that writes nowhere passes.
  */
 
+import { Project, SUCCEEDS } from '#lib/tools.ts';
 import { apps, checkBuild } from '#lib/build.ts';
 import { describe, test } from 'vitest';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
-import { Project } from '#lib/tools.ts';
 import { importerOf } from '#lib/package-dirs.ts';
 import { inSequence } from '#lib/lists.ts';
 import { population } from '#lib/scope.ts';
@@ -31,7 +31,7 @@ const WRITING_CONFIG = [
 async function plantedBuild(main: string, config: string): ReturnType<typeof checkBuild> {
   const project = await Project.create();
   try {
-    await project.run('git', 'init', '-q');
+    await project.run(SUCCEEDS, 'git', 'init', '-q');
     await project.writeAll([
       ['.gitignore', 'node_modules\n'],
       ['app/index.html', INDEX],

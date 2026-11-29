@@ -5,17 +5,22 @@
  * Its `bin` makes it the one module of the harness that names a locked binary's path; that no module
  * but this one runs a locked binary is the spawn check's (`spawns.scan.ts`).
  * It runs a command in an environment untied from this run (`isolatedEnv`): to its end
- * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once).
+ * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once). A locked
+ * tool's run (`tool`, a project's `tool`) and a project's command (its `run`) are read whole, always
+ * (`ranWhole`), against the expectation each reader gives (`clean`, `findings`, `SUCCEEDS`).
  */
 
+import { EXIT_CLEAN, EXIT_FINDINGS } from './exit-status.ts';
 import type { Finished, Outcome } from './process.ts';
 import { REPO_ROOT, fromRoot } from './paths.ts';
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { environment, run } from './process.ts';
+import type { Expected } from './ran-whole.ts';
 import { Prefixes } from '#lint-rules/exemptions.ts';
 import { ToolError } from './tool-error.ts';
 import { byKind } from './by-kind.ts';
 import path from 'node:path';
+import { ranWhole } from './ran-whole.ts';
 import { tmpdir } from 'node:os';
 
 /** The bound on one tool run from a check. */
@@ -34,6 +39,34 @@ interface ToolOptions {
 /** Where a command runs, what it reads, and its bound; the bound defaults to a tool run's. */
 interface OutcomeOptions extends ToolOptions {
   readonly timeoutMs?: number;
+}
+
+/**
+ * What a check expects of a run that exits clean: `read`'s reading of its words.
+ *
+ * @param {(done: Finished) => Promise<Reading> | Reading} read - The reading of the finished run's words.
+ * @returns {Expected<Reading>} The expectation.
+ */
+function clean<Reading>(read: (done: Finished) => Promise<Reading> | Reading): Expected<Reading> {
+  return { read, statuses: [EXIT_CLEAN] };
+}
+
+/**
+ * What a check expects of a run that exits clean or with findings: `read`'s reading of its words.
+ *
+ * @param {(done: Finished) => Promise<Reading> | Reading} read - The reading of the finished run's words.
+ * @returns {Expected<Reading>} The expectation.
+ */
+function findings<Reading>(read: (done: Finished) => Promise<Reading> | Reading): Expected<Reading> {
+  return { read, statuses: [EXIT_CLEAN, EXIT_FINDINGS] };
+}
+
+/** A run that exits clean, read as it finished. */
+const SUCCEEDS: Expected<Finished> = clean((done) => done);
+
+/** Where a run read whole runs, what it reads, and what it is expected to end with (`ranWhole`). */
+interface WholeOptions<Reading> extends ToolOptions {
+  readonly expected: Expected<Reading>;
 }
 
 /** What a planted project holds besides its plants. */
@@ -116,6 +149,31 @@ function bin(name: string): string {
 }
 
 /**
+ * Run a command to its end or its bound, and read it whole (`ranWhole`).
+ *
+ * @param {readonly string[]} argv - The command and its arguments.
+ * @param {WholeOptions<Reading>} options - Where it runs, what it reads, the variables added to `isolatedEnv()`, and what it is expected to end with.
+ * @returns {Promise<Reading>} The reading.
+ */
+async function whole<Reading>(argv: readonly string[], options: WholeOptions<Reading>): Promise<Reading> {
+  const reading = await ranWhole(await outcomeOf(argv, options), options.expected);
+  return reading;
+}
+
+/**
+ * Run a locked tool to its end or its bound, and read it whole (`ranWhole`).
+ *
+ * @param {string} name - The tool's binary name.
+ * @param {readonly string[]} args - Its arguments.
+ * @param {WholeOptions<Reading>} options - Where it runs, what it reads, the variables added to `isolatedEnv()`, and what it is expected to end with.
+ * @returns {Promise<Reading>} The reading.
+ */
+async function tool<Reading>(name: string, args: readonly string[], options: WholeOptions<Reading>): Promise<Reading> {
+  const reading = await whole([bin(name), ...args], options);
+  return reading;
+}
+
+/**
  * A planted project: a temporary directory with copies of the named repository files and a link to
  * the repository's `node_modules`, so its tools resolve exactly as the gate's do.
  */
@@ -191,38 +249,41 @@ class Project {
   }
 
   /**
-   * Run a locked tool of the repository in the planted project.
+   * Run a locked tool of the repository in the planted project, read whole (`ranWhole`).
    *
+   * @param {Expected<Reading>} expected - The statuses it may finish with, and the reading of its words.
    * @param {string} name - The tool's binary name.
    * @param {readonly string[]} args - Its arguments.
-   * @returns {Promise<Finished>} The finished run.
+   * @returns {Promise<Reading>} The reading.
    */
-  public async tool(name: string, ...args: readonly string[]): Promise<Finished> {
-    const done = await finished([bin(name), ...args], { cwd: this.root });
-    return done;
+  public async tool<Reading>(expected: Expected<Reading>, name: string, ...args: readonly string[]): Promise<Reading> {
+    const reading = await tool(name, args, { cwd: this.root, expected });
+    return reading;
   }
 
   /**
-   * Run a command in the planted project.
+   * Run a command in the planted project, read whole (`ranWhole`).
    *
+   * @param {Expected<Reading>} expected - The statuses it may finish with, and the reading of its words.
    * @param {readonly string[]} argv - The command and its arguments.
-   * @returns {Promise<Finished>} The finished run.
+   * @returns {Promise<Reading>} The reading.
    */
-  public async run(...argv: readonly string[]): Promise<Finished> {
-    const done = await finished(argv, { cwd: this.root });
-    return done;
+  public async run<Reading>(expected: Expected<Reading>, ...argv: readonly string[]): Promise<Reading> {
+    const reading = await whole(argv, { cwd: this.root, expected });
+    return reading;
   }
 
   /**
-   * Run a command in the planted project with `input` on its standard input.
+   * Run a command in the planted project with `input` on its standard input, read whole (`ranWhole`).
    *
+   * @param {Expected<Reading>} expected - The statuses it may finish with, and the reading of its words.
    * @param {string} input - The command's standard input.
    * @param {readonly string[]} argv - The command and its arguments.
-   * @returns {Promise<Finished>} The finished run.
+   * @returns {Promise<Reading>} The reading.
    */
-  public async runWithInput(input: string, ...argv: readonly string[]): Promise<Finished> {
-    const done = await finished(argv, { cwd: this.root, input });
-    return done;
+  public async runWithInput<Reading>(expected: Expected<Reading>, input: string, ...argv: readonly string[]): Promise<Reading> {
+    const reading = await whole(argv, { cwd: this.root, expected, input });
+    return reading;
   }
 
   /**
@@ -236,4 +297,4 @@ class Project {
 }
 
 export { ToolError } from './tool-error.ts';
-export { bin, finished, outcomeOf, outcomesOf, Project };
+export { bin, clean, findings, finished, outcomeOf, outcomesOf, Project, SUCCEEDS, tool, whole };

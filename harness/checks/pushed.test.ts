@@ -6,10 +6,10 @@
  */
 
 import { EXIT_FAILURE, EXIT_SUCCESS } from '#lib/output.ts';
+import { Project, SUCCEEDS } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
 import { refused, revisions, subjectsOf, updates } from '#lib/pushed.ts';
 import type { Finished } from '#lib/process.ts';
-import { Project } from '#lib/tools.ts';
 import { fromRoot } from '#lib/paths.ts';
 import { inSequence } from '#lib/lists.ts';
 
@@ -52,7 +52,7 @@ describe('the pushed-subjects rule', () => {
  */
 async function commitRange(project: Project, subjects: readonly string[]): Promise<readonly [string, string]> {
   const git = async (...args: readonly string[]): Promise<Finished> => {
-    const done = await project.run('git', '-c', 'user.name=plant', '-c', 'user.email=plant@example.invalid', ...args);
+    const done = await project.run(SUCCEEDS, 'git', '-c', 'user.name=plant', '-c', 'user.email=plant@example.invalid', ...args);
     return done;
   };
   await git('init', '-q', '-b', 'main');
@@ -76,12 +76,13 @@ async function pushOf(subjects: readonly string[]): Promise<number> {
   const project = await Project.create({ linkModules: false });
   try {
     const [base, head] = await commitRange(project, subjects);
-    const done = await project.runWithInput(
+    const status = await project.runWithInput(
+      { read: (done) => done.status, statuses: [EXIT_SUCCESS, EXIT_FAILURE] },
       `refs/heads/main ${head} refs/heads/main ${base}\n`,
       'node',
       fromRoot('harness/scripts/check-pushed.ts'),
     );
-    return done.status;
+    return status;
   } finally {
     await project.remove();
   }

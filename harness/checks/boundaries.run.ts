@@ -1,7 +1,7 @@
 /** The planted oxlint runs and config reads of the `boundaries` check. */
 
-import { OXLINT_CONFIG_FILES, oxlintDiagnostics, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
-import { list, object, parsed } from '#lib/config.ts';
+import { OXLINT_CONFIG_FILES, OXLINT_REPORT, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
+import { list, object } from '#lib/config.ts';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import { CLIMBS } from '#lib/import-boundaries.ts';
 import type { Diagnostic } from '#lib/lint-rules.ts';
@@ -40,16 +40,15 @@ async function boundaryDiagnostics(fixtures: readonly Fixture[]): Promise<readon
   try {
     await writeOxlintConfig(project);
     await project.writeAll(fixtures.map((fixture) => [fixture.path, fixture.text] as const));
-    const outcome = await project.tool(
+    const report = await project.tool(
+      OXLINT_REPORT,
       'oxlint',
       ...(await plantedLintRun()),
       '--format',
       'json',
       ...fixtures.map((fixture) => fixture.path),
     );
-    return oxlintDiagnostics(parsed(outcome.stdout, `oxlint's report (it wrote to stderr: ${outcome.stderr})`)).filter(
-      (diagnostic) => diagnostic.code !== undefined && BOUNDARY_RULES.has(diagnostic.code),
-    );
+    return report.diagnostics.filter((diagnostic) => diagnostic.code !== undefined && BOUNDARY_RULES.has(diagnostic.code));
   } finally {
     await project.remove();
   }
@@ -136,7 +135,8 @@ async function refusedAlone(globs: readonly string[], specifiers: readonly strin
         const config = `alone-${String(index)}.json`;
         const pattern = { caseSensitive: true, group: [glob], message: glob };
         await project.write(config, JSON.stringify({ rules: { 'no-restricted-imports': ['error', { patterns: [pattern] }] } }));
-        const outcome = await project.tool(
+        const report = await project.tool(
+          OXLINT_REPORT,
           'oxlint',
           ...(await plantedLintRun(config)),
           '--format',
@@ -144,9 +144,7 @@ async function refusedAlone(globs: readonly string[], specifiers: readonly strin
           ...modules.map(([file]) => file),
         );
         const files = new Set(
-          oxlintDiagnostics(parsed(outcome.stdout, `oxlint's report (it wrote to stderr: ${outcome.stderr})`))
-            .filter((diagnostic) => diagnostic.code === NAME_LINT)
-            .map((diagnostic) => diagnostic.file),
+          report.diagnostics.filter((diagnostic) => diagnostic.code === NAME_LINT).map((diagnostic) => diagnostic.file),
         );
         return specifiers.filter((_specifier, place) => files.has(`alone-${String(place)}.ts`));
       }),

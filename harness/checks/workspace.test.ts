@@ -5,10 +5,10 @@
 
 import { BOM, causedRefusal, inWorkspaceFolder, manifest, refusalOf } from './scope.plants.ts';
 import { POPULATION_CASES, PopulationError, packagesOf, workspacePackages } from '#lib/workspace.ts';
+import { clean, whole } from '#lib/tools.ts';
 import { describe, test, vi } from 'vitest';
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { ConfigError } from '#lib/config.ts';
-import { finished } from '#lib/tools.ts';
 import path from 'node:path';
 import { population } from '#lib/scope.ts';
 import { textOf } from '#lib/source-files.ts';
@@ -17,6 +17,22 @@ import { tmpdir } from 'node:os';
 /** A pnpm version to pin that the machine's pnpm is not, and the one to pin when it is. */
 const OTHER_PNPM = '10.22.0';
 const FALLBACK_PNPM = '10.21.0';
+
+/** A version as `pnpm --version` writes it. */
+const VERSION = /^\d+\.\d+\.\d+$/u;
+
+/**
+ * Pnpm's version, read from what `pnpm --version` wrote: any other words are refused.
+ *
+ * @param {string} written - What it wrote, trimmed.
+ * @returns {string} The version.
+ */
+function version(written: string): string {
+  if (!VERSION.test(written)) {
+    throw new Error(`pnpm --version wrote no version: ${written}`);
+  }
+  return written;
+}
 
 /**
  * The JSON answer pnpm gives, listing packages at the given paths.
@@ -38,8 +54,8 @@ function answer(paths: readonly unknown[]): string {
  * @returns {Promise<string>} The version.
  */
 async function anotherPnpm(): Promise<string> {
-  const running = await finished(['pnpm', '--version'], { cwd: tmpdir() });
-  return running.stdout.trim() === OTHER_PNPM ? FALLBACK_PNPM : OTHER_PNPM;
+  const running = await whole(['pnpm', '--version'], { cwd: tmpdir(), expected: clean((done) => version(done.stdout.trim())) });
+  return running === OTHER_PNPM ? FALLBACK_PNPM : OTHER_PNPM;
 }
 
 describe('pnpm', () => {

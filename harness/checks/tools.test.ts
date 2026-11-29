@@ -6,7 +6,7 @@
  * untied from this run whatever it is handed, as every run through tools.ts is.
  */
 
-import { Project, ToolError, finished, outcomeOf, outcomesOf } from '#lib/tools.ts';
+import { Project, SUCCEEDS, ToolError, clean, finished, outcomeOf, outcomesOf } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
 import { repoSpawns, spawnsIn } from './spawns.scan.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
@@ -26,6 +26,29 @@ describe('a tool run', () => {
     await expect(finished(['planted-tool-that-does-not-exist', '--flag'], { cwd: REPO_ROOT })).rejects.toThrow(
       /^planted-tool-that-does-not-exist --flag did not finish: \{"argv":\["planted-tool-that-does-not-exist","--flag"\],"kind":"not-started","reason":"[^"]*ENOENT[^"]*"\}$/u,
     );
+  });
+});
+
+describe("a planted project's command", () => {
+  test("reads a planted project's command whole: a status it does not expect is refused with the command's words", async ({ expect }) => {
+    expect.hasAssertions();
+    const project = await Project.create({ linkModules: false });
+    try {
+      await expect(
+        project.run(SUCCEEDS, process.execPath, '-e', "process.stdout.write('out'); process.stderr.write('err'); process.exit(3)"),
+      ).rejects.toThrow(/finished with status 3, not 0\nits stdout:\nout\nits stderr:\nerr$/u);
+      await expect(
+        project.runWithInput(
+          clean((done) => done.stdout),
+          'given',
+          process.execPath,
+          '-e',
+          'process.stdin.pipe(process.stdout)',
+        ),
+      ).resolves.toBe('given');
+    } finally {
+      await project.remove();
+    }
   });
 });
 
@@ -104,7 +127,10 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
     true,
   ],
   ['a locked binary by a path of its own to finished', "await finished(['/opt/tools/tsc', '--noEmit'], { cwd: '.' });\n", true],
-  ["a locked binary by name to a project's run", "await project.run('vitest', 'run');\n", true],
+  ["a locked binary by name to a project's run", "await project.run(SUCCEEDS, 'vitest', 'run');\n", true],
+  ["a locked binary by name to a project's run with input", "await project.runWithInput(SUCCEEDS, 'input', 'vitest', 'run');\n", true],
+  ['a locked binary by name to whole', "await whole(['knip'], { cwd: '.', expected: SUCCEEDS });\n", true],
+  ["a command that is no locked binary, to a project's run", "await project.run(SUCCEEDS, 'git', 'init');\n", false],
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
   ["commands handed to process.ts' run, unread", "import { run as start } from './process.ts';\nawait start(argv, OPTIONS);\n", true],
   ['process.ts imported dynamically', "const { run } = await import('#lib/process.ts');\nawait run(['git', 'status'], OPTIONS);\n", true],
@@ -123,7 +149,8 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ['a locked binary named as a later argument', "await finished(['git', 'commit', '-m', 'oxlint'], { cwd: '.' });\n", false],
   ['a node script', "await finished([process.execPath, 'harness/scripts/gen-docs.ts', '--check'], { cwd: '.' });\n", false],
   ['a resolved binary through tools.ts', "await finished([bin('oxlint'), '--help'], { cwd: '.' });\n", false],
-  ["a tool through a project's tool", "await project.tool('oxlint', '--help');\n", false],
+  ["a tool through a project's tool", "await project.tool(SUCCEEDS, 'oxlint', '--help');\n", false],
+  ["a tool through tools.ts' tool", "await tool('oxlint', ['--help'], { cwd: '.', expected: SUCCEEDS });\n", false],
   ['a command that is no locked binary, raw', "import { run } from './process.ts';\nawait run(['git', 'status'], OPTIONS);\n", false],
   ['no command at all', "import { run } from './process.ts';\nawait run([], OPTIONS);\n", false],
 ];

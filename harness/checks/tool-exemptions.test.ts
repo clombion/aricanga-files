@@ -12,6 +12,7 @@
 
 import { ConfigError, parsed } from '#lib/config.ts';
 import { Exemptions, site } from '#lint-rules/exemptions.ts';
+import { OXLINT_REPORT, plantedLintRun } from '#lib/lint-rules.ts';
 import { describe, test } from 'vitest';
 import { fieldMatches, matches } from '#lint-rules/globs.ts';
 import { oxfmtEntries, oxlintEntries, stylelintEntries, vitestEntries } from './tool-exemptions.readers.ts';
@@ -21,7 +22,6 @@ import type { OxlintField } from '#lint-rules/globs.ts';
 import { Project } from '#lib/tools.ts';
 import { gateConfig } from './gate-config.ts';
 import { oxlintConfig } from '#lib/config-modules.ts';
-import { plantedLintRun } from '#lib/lint-rules.ts';
 
 const HARNESS_ID = 'tool-exemptions';
 
@@ -117,8 +117,8 @@ async function oxlintMatched(field: OxlintField, glob: string): Promise<readonly
         ? { categories: {}, ignorePatterns: [glob], rules: { 'no-debugger': 'error' } }
         : { categories: {}, overrides: [{ files: [glob], rules: { 'no-debugger': 'error' } }], rules: { 'no-debugger': 'off' } };
     await project.write('planted.json', JSON.stringify(config));
-    const done = await project.tool('oxlint', ...(await plantedLintRun('planted.json')), '--format', 'unix', '.');
-    const reported = new Set(done.stdout.split('\n').flatMap((line) => FIELD_FILES.filter((file) => line.startsWith(`${file}:`))));
+    const report = await project.tool(OXLINT_REPORT, 'oxlint', ...(await plantedLintRun('planted.json')), '--format', 'json', '.');
+    const reported = new Set(report.diagnostics.map((diagnostic) => diagnostic.file.replace(`${project.root}/`, '')));
     return field === 'ignorePatterns'
       ? FIELD_FILES.filter((file) => !reported.has(file))
       : FIELD_FILES.filter((file) => reported.has(file));

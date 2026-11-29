@@ -1,16 +1,21 @@
 /**
  * A planted oxlint run: what it copies, the configuration it writes (`writeOxlintConfig`, the value
  * `oxlint.config.ts` loads, as the planted project's JSON configuration), the `lint` task's invocation
- * as it runs there, and the reader of an oxlint report (`oxlintDiagnostics`, `codeOf`) every planted
- * oxlint run reads its findings with. The lint rules' fixtures run through it (`lint-fixtures.ts`).
+ * as it runs there, and the reader of an oxlint report (`OXLINT_REPORT`, `oxlintDiagnostics`, `codeOf`)
+ * every planted oxlint run reads its findings with, whole: oxlint exits 1 for findings and for a
+ * configuration it cannot build, its words then on stdout and no report, so a run is read by its
+ * status and its report together. The lint rules' fixtures run through it (`lint-fixtures.ts`).
  */
 
-import { bin, finished } from './tools.ts';
+import { EXIT_CLEAN, EXIT_FINDINGS } from './exit-status.ts';
+import { clean, tool } from './tools.ts';
 import { list, object, parsed, stringOf } from './config.ts';
 import { substituted, toolRun } from './repo-tasks.ts';
 import type { AnyOxlintConfig } from './oxlint-shape.ts';
+import type { Expected } from './ran-whole.ts';
 import { HARNESS_LINT_RULES } from './test-globs.ts';
 import type { Project } from './tools.ts';
+import { isEmpty } from './lists.ts';
 import { oxlintConfig } from './config-modules.ts';
 
 /**
@@ -57,6 +62,28 @@ function oxlintDiagnostics(output: unknown): readonly Diagnostic[] {
   });
 }
 
+/** An `oxlint --format json` run read whole: its exit status and its report's diagnostics. */
+interface OxlintReport {
+  readonly status: number;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/**
+ * What a check expects of an `oxlint --format json` run: clean or findings, and a report whose
+ * diagnostics agree with the status: a failing run that wrote no report (a configuration oxlint could
+ * not build) or named no diagnostic is refused with its words.
+ */
+const OXLINT_REPORT: Expected<OxlintReport> = {
+  read: (done) => {
+    const diagnostics = oxlintDiagnostics(parsed(done.stdout, "oxlint's report"));
+    if (done.status === EXIT_FINDINGS && isEmpty(diagnostics)) {
+      throw new Error('oxlint failed and its report names no diagnostic');
+    }
+    return { diagnostics, status: done.status };
+  },
+  statuses: [EXIT_CLEAN, EXIT_FINDINGS],
+};
+
 /**
  * A diagnostic's code: its rule code; `UNUSED_DIRECTIVE` for an unused directive, which carries none;
  * else `unrecognised: <message>`, a code no rule has, so a diagnostic of a kind this reader does not
@@ -87,8 +114,8 @@ async function writeOxlintConfig(project: Readonly<Project>, config?: AnyOxlintC
  * @returns {Promise<readonly Diagnostic[]>} The diagnostics, with paths relative to the project.
  */
 async function lintPlanted(project: Readonly<Project>, paths: readonly string[]): Promise<readonly Diagnostic[]> {
-  const outcome = await finished([bin('oxlint'), '--format', 'json', ...paths], { cwd: project.root });
-  return oxlintDiagnostics(parsed(outcome.stdout, `oxlint's report (it wrote to stderr: ${outcome.stderr})`)).map((found) => ({
+  const report = await tool('oxlint', ['--format', 'json', ...paths], { cwd: project.root, expected: OXLINT_REPORT });
+  return report.diagnostics.map((found) => ({
     code: found.code,
     file: found.file.replace(`${project.root}/`, ''),
     help: found.help,
@@ -116,28 +143,25 @@ async function plantedLintRun(config: string = PLANTED_OXLINT_CONFIG): Promise<r
   return substituted(await lintRun(), '-c', config);
 }
 
-/** What oxlint lists for a checkout: its exit status, and the files it would lint. */
-interface Listing {
-  readonly status: number;
-  readonly files: readonly string[];
-}
-
 /**
- * The files oxlint lints in a checkout, as the `lint` task runs it (`--debug=files`: it lists, then exits).
+ * The files oxlint lints in a checkout, as the `lint` task runs it (`--debug=files`: it lists, then
+ * exits clean), read whole: a run that did not exit clean is refused with its words.
  *
  * @param {string} cwd - The checkout.
- * @returns {Promise<Listing>} Its status and the files, relative to the checkout, sorted.
+ * @returns {Promise<readonly string[]>} The files, relative to the checkout, sorted.
  */
-async function lintedFiles(cwd: string): Promise<Listing> {
+async function lintedFiles(cwd: string): Promise<readonly string[]> {
   const args = await lintRun();
-  const done = await finished([bin('oxlint'), ...args, '--debug=files'], { cwd });
-  return {
-    files: done.stdout
-      .split('\n')
-      .filter((line) => line !== '')
-      .toSorted(),
-    status: done.status,
-  };
+  const files = await tool('oxlint', [...args, '--debug=files'], {
+    cwd,
+    expected: clean((done) =>
+      done.stdout
+        .split('\n')
+        .filter((line) => line !== '')
+        .toSorted(),
+    ),
+  });
+  return files;
 }
 
 export {
@@ -145,6 +169,7 @@ export {
   lintedFiles,
   lintPlanted,
   OXLINT_CONFIG_FILES,
+  OXLINT_REPORT,
   oxlintDiagnostics,
   plantedLintRun,
   TYPED_OXLINT_CONFIG_FILES,

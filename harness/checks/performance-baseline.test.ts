@@ -1,9 +1,9 @@
 /** The performance baseline folds every run's reports into each project's slowest timings, and writes them sorted. */
 
 import { BASELINE, RUN_ARGUMENTS, recordBaseline, timingOf } from '#lib/performance-baseline.ts';
-import { Project, finished } from '#lib/tools.ts';
+import { Project, clean, whole } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
-import { object, parsed, stringOf } from '#lib/config.ts';
+import { list, object, parsed, stringOf } from '#lib/config.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import type { Finished } from '#lib/process.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
@@ -23,12 +23,13 @@ const AFTER_BINARY = 1;
  * @returns {Promise<readonly string[]>} Their names, sorted.
  */
 async function configuredProjects(): Promise<readonly string[]> {
-  const listed = await finished([...RUN_ARGUMENTS, '--list', '--reporter=json'], { cwd: REPO_ROOT });
-  const { config: listedConfig } = object(parsed(listed.stdout, 'the listing'), 'the listing');
-  const { projects } = object(listedConfig, 'the listed config');
-  if (!Array.isArray(projects)) {
-    throw new TypeError(`the listed config holds no projects: ${listed.stdout}`);
-  }
+  const projects = await whole([...RUN_ARGUMENTS, '--list', '--reporter=json'], {
+    cwd: REPO_ROOT,
+    expected: clean((listed) => {
+      const { config: listedConfig } = object(parsed(listed.stdout, 'the listing'), 'the listing');
+      return list(object(listedConfig, 'the listed config')['projects'], 'the listed projects');
+    }),
+  });
   return projects.map((project: unknown) => stringOf(object(project, 'a listed project')['name'], 'a listed project name')).toSorted();
 }
 

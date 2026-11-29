@@ -1,12 +1,12 @@
 /** Runs of the locked oxlint over planted projects, for the `lint-settings` check. */
 
 import type { AnyOxlintConfig, GateOxlintConfig } from '#lib/oxlint-shape.ts';
-import { TYPED_OXLINT_CONFIG_FILES, codeOf, oxlintDiagnostics, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
+import { OXLINT_REPORT, TYPED_OXLINT_CONFIG_FILES, codeOf, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
+import type { Diagnostic } from '#lib/lint-rules.ts';
 import type { NoOther } from '#lib/readonly.ts';
 import { PLANTS } from './lint-settings.plants.ts';
 import { Project } from '#lib/tools.ts';
 import { oxlintConfig } from '#lib/config-modules.ts';
-import { parsed } from '#lib/config.ts';
 
 /** A config's rule settings or options, as plain values. */
 type Options = Readonly<Record<string, unknown>>;
@@ -46,14 +46,14 @@ async function config(merged: Merged = {}): Promise<AnyOxlintConfig> {
 }
 
 /**
- * The rule codes of the JSON report of oxlint, by file.
+ * The rule codes of an oxlint report's diagnostics, by file.
  *
- * @param {unknown} report - The parsed report.
+ * @param {readonly Diagnostic[]} diagnostics - The report's diagnostics.
  * @returns {ReadonlyMap<string, readonly string[]>} Each file's distinct codes, sorted.
  */
-function codesByFile(report: unknown): ReadonlyMap<string, readonly string[]> {
+function codesByFile(diagnostics: readonly Diagnostic[]): ReadonlyMap<string, readonly string[]> {
   const found = new Map<string, readonly string[]>();
-  for (const diagnostic of oxlintDiagnostics(report)) {
+  for (const diagnostic of diagnostics) {
     found.set(diagnostic.file, [...new Set([...(found.get(diagnostic.file) ?? []), codeOf(diagnostic)])].toSorted());
   }
   return found;
@@ -75,8 +75,8 @@ async function lint(files: Readonly<Record<string, string>>, planted: AnyOxlintC
       JSON.stringify({ compilerOptions: { jsx: 'preserve', types: [] }, extends: './tsconfig.base.json', include: ['src'] }),
     );
     await project.writeAll(Object.entries(files));
-    const done = await project.tool('oxlint', ...(await plantedLintRun()), '--format', 'json', ...Object.keys(files));
-    return { codes: codesByFile(parsed(done.stdout, "oxlint's report")), status: done.status };
+    const report = await project.tool(OXLINT_REPORT, 'oxlint', ...(await plantedLintRun()), '--format', 'json', ...Object.keys(files));
+    return { codes: codesByFile(report.diagnostics), status: report.status };
   } finally {
     await project.remove();
   }

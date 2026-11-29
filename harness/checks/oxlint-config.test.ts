@@ -9,7 +9,6 @@
 import { ROOT_CONFIG_MODULES, knipConfig, oxlintConfig } from '#lib/config-modules.ts';
 import { describe, test } from 'vitest';
 import { namedOverrides, oxlintConfigOf } from '#lib/oxlint-config.ts';
-import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import type { Population } from '#lib/scope.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
 import { fieldMatches } from '#lint-rules/globs.ts';
@@ -159,10 +158,7 @@ describe('the repository', () => {
     const [linted, held] = await Promise.all([lintedFiles(REPO_ROOT), population()]);
     const listed = new Set(held.listing);
     const lintable = held.listing.filter((file) => isLintable(file));
-    expect([linted.status, linted.files.filter((file) => listed.has(file))]).toStrictEqual([
-      EXIT_CLEAN,
-      lintable.filter((file) => held.holds(file)).toSorted(),
-    ]);
+    expect(linted.filter((file) => listed.has(file))).toStrictEqual(lintable.filter((file) => held.holds(file)).toSorted());
     expect(lintable.filter((file) => !held.holds(file))).not.toStrictEqual([]);
   });
 });

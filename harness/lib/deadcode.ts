@@ -4,14 +4,17 @@
  * an error), at its strictest. Every issue type knip's schema names is an error, no file is excused
  * from an issue type (the configuration's type holds no such field), and each entry of the ignore
  * lists is held by the harness to a reason. knip hints a stale dependency or workspace ignore itself.
- * A planted run makes the task's invocations with its own configuration file (`planted`).
+ * A planted run makes the task's invocations with its own configuration file (`planted`). Every knip
+ * run is read whole (`KNIP_RUN`): knip exits 1 for an issue and for a run it could not make, so a
+ * failing run that names no issue is refused with its words.
  */
 
+import { EXIT_CLEAN, EXIT_FINDINGS } from './exit-status.ts';
 import type { KnipConfig, PlantedKnipConfig } from './knip-config.ts';
-import { Project, bin, finished } from './tools.ts';
+import { Project, tool } from './tools.ts';
 import { object, parsed } from './config.ts';
 import { substituted, toolRuns } from './repo-tasks.ts';
-import type { Finished } from './process.ts';
+import type { Expected } from './ran-whole.ts';
 import { inSequence } from './lists.ts';
 import { knipConfig } from './config-modules.ts';
 import { textOf } from './source-files.ts';
@@ -53,16 +56,40 @@ async function writeKnipConfig(project: Readonly<Project>, config: PlantedKnipCo
   await project.write(PLANTED_KNIP_CONFIG, JSON.stringify(config));
 }
 
+/** A heading of knip's report: an issue type or the hints, with its count (`Unused files (1)`). */
+const SECTION = /^[A-Z][A-Za-z ]+ \(\d+\)$/mu;
+
+/** A knip run read whole: its exit status and its report, both streams. */
+interface Run {
+  readonly status: number;
+  readonly output: string;
+}
+
 /**
- * Run knip with `args` in `cwd`.
+ * What a check expects of a knip run: clean with no issue named, or failing with at least one: a
+ * failing run whose report names none (a run knip could not make) is refused with its words.
+ */
+const KNIP_RUN: Expected<Run> = {
+  read: (done) => {
+    const output = done.stdout + done.stderr;
+    if ((done.status === EXIT_FINDINGS) !== SECTION.test(output)) {
+      throw new Error(`knip exited ${String(done.status)} and its report ${SECTION.test(output) ? 'names' : 'names no'} issue`);
+    }
+    return { output, status: done.status };
+  },
+  statuses: [EXIT_CLEAN, EXIT_FINDINGS],
+};
+
+/**
+ * Run knip with `args` in `cwd`, read whole (`KNIP_RUN`).
  *
  * @param {string} cwd - Where knip runs.
  * @param {readonly string[]} args - Its arguments.
- * @returns {Promise<Finished>} The finished run.
+ * @returns {Promise<Run>} Its exit status and its report.
  */
-async function knip(cwd: string, args: readonly string[]): Promise<Finished> {
-  const done = await finished([bin('knip'), ...args, '--no-progress'], { cwd });
-  return done;
+async function knip(cwd: string, args: readonly string[]): Promise<Run> {
+  const run = await tool('knip', [...args, '--no-progress'], { cwd, expected: KNIP_RUN });
+  return run;
 }
 
 /**
@@ -114,12 +141,6 @@ function strictnessProblems(rules: Readonly<Partial<Record<string, 'error'>>>, t
   return types.filter((type) => !Object.hasOwn(rules, type)).map((type) => `rule ${type} is not set at error`);
 }
 
-/** A planted knip run: its exit status and output. */
-interface Run {
-  readonly status: number;
-  readonly output: string;
-}
-
 /**
  * Every knip invocation of the deadcode task over a planted project of `files`, under `config`
  * written as its configuration: the one planted runner every check of knip uses.
@@ -136,7 +157,7 @@ async function plantedKnipRuns(files: readonly (readonly [string, string])[], co
     const runs = await deadcodeRuns();
     const done = await inSequence(runs, async (args) => {
       const run = await knip(project.root, planted(args));
-      return { output: run.stdout + run.stderr, status: run.status };
+      return run;
     });
     return done;
   } finally {
@@ -144,5 +165,5 @@ async function plantedKnipRuns(files: readonly (readonly [string, string])[], co
   }
 }
 
-export { deadcodeRuns, ignoreEntries, issueTypes, knip, plantedKnipRuns, repoIgnoreEntries, strictnessProblems };
+export { deadcodeRuns, ignoreEntries, issueTypes, knip, KNIP_RUN, plantedKnipRuns, repoIgnoreEntries, strictnessProblems };
 export type { Run };
