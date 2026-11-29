@@ -36,13 +36,13 @@ step 3. `pnpm run fix` writes this table from `package.json`.
 | `pnpm run fix` | `oxlint -c oxlint.config.ts --fix && oxfmt && node harness/scripts/gen-docs.ts` |
 <!-- end: tasks -->
 
-A check reads every tool run it makes whole (`harness/lib/ran-whole.ts`): a locked tool's run and a
-planted project's command go through tools.ts (`tool`, `whole`, a project's `tool` and `run`), each
-given the statuses it may end with and a reading of its words that refuses words it does not read
-as the tool's own, such as oxlint's configuration failure, which exits 1 as findings do. A refused
-run names the command, how it ended and its words on both streams. The scans the dupes and stress
-scripts run keep each outcome whole as they report it (jscpd's reason with its words, a hunted
-copy's status with its output).
+A check's planted tool runs are read whole (`harness/lib/ran-whole.ts`): each goes through tools.ts
+(`tool`, `whole`, a project's `tool` and `run`), given the statuses it may end with and a reading of
+its words that refuses words it does not read as the tool's own, such as oxlint's configuration
+failure, which exits 1 as findings do. A refused run names the command, how it ended and its words on
+both streams. The build check's Vite build and the dupes, stress and performance-baseline scripts run
+their tools through `bin` and keep each outcome whole as they report it (Vite's output with its
+status, jscpd's reason with its words, a hunted copy's status with its output, Playwright's listing).
 
 ## Shipped checks
 

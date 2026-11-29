@@ -87,7 +87,7 @@ describe('a run read whole', () => {
       new ToolError('planted-tool ended not-started: spawn ENOENT'),
     );
     await expect(ranWhole({ argv: ['planted-tool'], kind: 'timed-out', timeoutMs: 5 }, READS_READ)).rejects.toThrow(
-      new ToolError('planted-tool ended timed-out at its bound of 5 ms'),
+      new ToolError('planted-tool ended timed-out: it outlived its bound of 5 ms, or a signal ended it'),
     );
   });
 });

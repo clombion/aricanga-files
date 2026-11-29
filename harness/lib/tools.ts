@@ -6,7 +6,7 @@
  * but this one runs a locked binary is the spawn check's (`spawns.scan.ts`).
  * It runs a command in an environment untied from this run (`isolatedEnv`): to its end
  * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once). A locked
- * tool's run (`tool`, a project's `tool`) and a project's command (its `run`) are read whole, always
+ * tool's run through `tool` or a project's `tool`, and a project's command (its `run`), are read whole
  * (`ranWhole`), against the expectation each reader gives (`clean`, `findings`, `SUCCEEDS`).
  */
 

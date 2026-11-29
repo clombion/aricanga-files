@@ -1,10 +1,11 @@
 /**
  * A run a check reads, read whole: it finished, with a status the check expects, and the check's
  * reading of its words read them; else the refusal names the command, how it ended and the tool's
- * words on both streams, so a tool that failed is never read as an empty answer (a configuration
- * oxlint could not build exits 1 as findings do, its words on stdout and no report). tools.ts reads
- * every locked tool's run and every planted project's command through it (`tool`, `whole`, a
- * project's `tool` and `run`).
+ * words on both streams. A tool that could not do its work is refused wherever its reading tells
+ * that run from a finding (a configuration oxlint could not build exits 1 as findings do, its words
+ * on stdout and no report). tools.ts reads every run made through `tool`, `whole`, a project's
+ * `tool`, `run` and `runWithInput` through it. A run that outlived its bound and one a signal ended
+ * are one outcome (`TimedOut`), so its refusal names both.
  */
 
 import type { Finished, Outcome } from './process.ts';
@@ -71,7 +72,7 @@ async function ranWhole<Reading>(outcome: Outcome, expected: Expected<Reading>):
       throw new ToolError(`${command} ended not-started: ${stopped.reason}`);
     },
     'timed-out': (stopped) => {
-      throw new ToolError(`${command} ended timed-out at its bound of ${String(stopped.timeoutMs)} ms`);
+      throw new ToolError(`${command} ended timed-out: it outlived its bound of ${String(stopped.timeoutMs)} ms, or a signal ended it`);
     },
   });
   return reading;
