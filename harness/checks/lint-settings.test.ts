@@ -199,9 +199,11 @@ describe('the repository config', () => {
       bare.status,
       [...bare.codes.values()].flat().some((code) => code.includes('holds nothing without its files option')),
     ]).toStrictEqual([EXIT_FINDINGS, true]);
-    await expect(lint(plant, await config({ rules: { 'aricanga/mechanics': ['error', {}] } }))).rejects.toThrow(/oxlint's report/u);
+    await expect(lint(plant, await config({ rules: { 'aricanga/mechanics': ['error', {}] } }))).rejects.toThrow(
+      /^\S+oxlint .*finished with words its reader refuses \(.*oxlint's report.*\)\nits stdout:\nFailed to setup JS plugin options:\nError: Options validation failed for rule 'aricanga\/mechanics':[\s\S]*should have required property 'files'/u,
+    );
     await expect(lint(plant, await config({ rules: { 'aricanga/mechanics': ['error', { files: [] }] } }))).rejects.toThrow(
-      /oxlint's report/u,
+      /^\S+oxlint .*finished with words its reader refuses \(.*oxlint's report.*\)\nits stdout:\nFailed to setup JS plugin options:\nError: Options validation failed for rule 'aricanga\/mechanics':[\s\S]*should NOT have fewer than 1 items/u,
     );
   });
 

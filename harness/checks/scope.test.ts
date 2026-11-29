@@ -17,7 +17,6 @@ import { POC, population, populationOf } from '#lib/scope.ts';
 import { describe, test } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { perRoot, textOf } from '#lib/source-files.ts';
-import { PopulationError } from '#lib/workspace.ts';
 import { missedImporters } from './scope.oracle.ts';
 import path from 'node:path';
 import { plantedPopulation } from '#lib/planted-population.ts';
@@ -282,7 +281,7 @@ describe('the memo', () => {
   test('computes again after a failure', async ({ expect }) => {
     expect.hasAssertions();
     await inWorkspaceFolder('recovering-', '{', async (folder) => {
-      await expect(population(folder)).rejects.toThrow(PopulationError);
+      await expect(population(folder)).rejects.toThrow(/^pnpm could not list the workspace at .*"status":1.*while parsing '\{'/u);
       await writeFile(path.join(folder, 'package.json'), '{}');
       await expect(population(folder)).resolves.toHaveProperty('members', []);
     });

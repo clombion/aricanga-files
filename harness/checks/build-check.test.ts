@@ -7,10 +7,10 @@
  * plugin writes a file into its app fails while one that writes nowhere passes.
  */
 
+import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { Project, SUCCEEDS } from '#lib/tools.ts';
 import { apps, checkBuild } from '#lib/build.ts';
 import { describe, test } from 'vitest';
-import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import { importerOf } from '#lib/package-dirs.ts';
 import { inSequence } from '#lib/lists.ts';
 import { population } from '#lib/scope.ts';
@@ -67,19 +67,20 @@ describe('the build check', () => {
   test('fails a planted broken import', async ({ expect }) => {
     expect.hasAssertions();
     const result = await plantedBuild("import { gone } from './missing';\nexport const x = gone;\n", QUIET_CONFIG);
-    expect(result.status).not.toBe(EXIT_CLEAN);
+    expect(result.output).toContain("Could not resolve './missing' in app/main.ts");
+    expect(result.status).toBe(EXIT_FINDINGS);
   });
 
   test('passes a planted clean module', async ({ expect }) => {
     expect.hasAssertions();
     const result = await plantedBuild('export const x = 1;\n', QUIET_CONFIG);
-    expect([result.status, result.written]).toStrictEqual([EXIT_CLEAN, []]);
+    expect([result.status, result.written], `the build's words: ${result.output}`).toStrictEqual([EXIT_CLEAN, []]);
   });
 
   test('sees a build that writes into its checkout', async ({ expect }) => {
     expect.hasAssertions();
     const result = await plantedBuild('export const x = 1;\n', WRITING_CONFIG);
-    expect([result.status, result.written]).toStrictEqual([EXIT_CLEAN, ['app/made.json']]);
+    expect([result.status, result.written], `the build's words: ${result.output}`).toStrictEqual([EXIT_CLEAN, ['app/made.json']]);
   });
 });
 

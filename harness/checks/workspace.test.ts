@@ -67,11 +67,9 @@ describe('pnpm', () => {
       const refusal = await workspacePackages(folder)
         .then(() => 'listed')
         .catch(String);
-      expect([
-        refusal.startsWith(`PopulationError: pnpm could not list the workspace at ${folder}: `),
-        refusal.includes('"status":1'),
-        refusal.includes("while parsing '{'"),
-      ]).toStrictEqual([true, true, true]);
+      expect(refusal.startsWith(`PopulationError: pnpm could not list the workspace at ${folder}: `)).toBe(true);
+      expect(refusal).toContain('"status":1');
+      expect(refusal).toContain("while parsing '{'");
     });
   });
 
@@ -83,9 +81,9 @@ describe('pnpm', () => {
       const refusal = await workspacePackages(folder)
         .then(() => 'listed')
         .catch(String);
-      expect([refusal.includes('"status":1'), refusal.includes('ERR_PNPM_JSON_PARSE'), refusal.includes('a/x/package.json')]).toStrictEqual(
-        [true, true, true],
-      );
+      for (const part of ['"status":1', 'ERR_PNPM_JSON_PARSE', 'a/x/package.json']) {
+        expect(refusal).toContain(part);
+      }
     });
   });
 
@@ -117,10 +115,11 @@ describe("a checkout's manifests", () => {
       await writeFile(path.join(folder, 'a', 'x', 'package.json'), '{"name":');
       await writeFile(path.join(folder, 'a', 'y', 'package.json'), manifest('sytem'));
       const refusal = await refusalOf(population(folder));
-      expect([
-        refusal.startsWith('PopulationError: pnpm could not list the workspace'),
-        ['ERR_PNPM_JSON_PARSE', 'a/x/package.json', 'a/y/'].map((part) => refusal.includes(part)),
-      ]).toStrictEqual([true, [true, true, false]]);
+      expect(refusal.startsWith('PopulationError: pnpm could not list the workspace')).toBe(true);
+      for (const part of ['ERR_PNPM_JSON_PARSE', 'a/x/package.json']) {
+        expect(refusal).toContain(part);
+      }
+      expect(refusal).not.toContain('a/y/');
     });
   });
 

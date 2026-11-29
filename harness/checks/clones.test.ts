@@ -63,15 +63,18 @@ function bothRuns(clone: Clone | undefined): readonly Clone[] {
   return clone === undefined ? [] : [clone, { ...clone, run: 'cross-file' }];
 }
 
+/** How the stale-entry refusal a scan ends with begins. */
+const STALE = 'StaleExemptionError: stale exemptions';
+
 /**
- * The last problem of a scan.
+ * A scan's problem as the stale-entry test reads it: `stale` for the stale-entry refusal, any other
+ * problem whole.
  *
- * @param {readonly string[]} problems - A scan's problems.
- * @returns {string | undefined} The last one.
+ * @param {string} problem - The problem.
+ * @returns {string} Its reading.
  */
-function lastOf(problems: readonly string[]): string | undefined {
-  const [last] = problems.toReversed();
-  return last;
+function staleOrWhole(problem: string): string {
+  return problem.startsWith(STALE) ? 'stale' : problem;
 }
 
 /**
@@ -164,7 +167,7 @@ describe('the scan of a clone', () => {
     await expect(scan({ listed, root, roots: ['a', 'b'] }, allowed)).resolves.toStrictEqual([]);
     const stale = new Exemptions({ 'exact a/gone.ts a/one.ts 000000000000': 'planted' });
     const staleProblems = await scan({ listed: ['a/one.ts'], root, roots: ['a'] }, stale);
-    expect(lastOf(staleProblems)).toMatch(/^StaleExemptionError: stale exemptions/u);
+    expect(staleProblems.map((problem) => staleOrWhole(problem))).toStrictEqual(['stale']);
   });
 });
 
