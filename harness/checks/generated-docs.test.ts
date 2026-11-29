@@ -10,9 +10,9 @@ import { BlockError, Doc } from '#lib/docs.ts';
 import type { Files, Generators } from '#lib/generated.ts';
 import { GENERATORS, blocks, problems, rendered, run } from '#lib/generated.ts';
 import { describe, test } from 'vitest';
-import { finished, isolatedEnv } from '#lib/tools.ts';
 import { EXIT_SUCCESS } from '#lib/output.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
+import { finished } from '#lib/tools.ts';
 
 const HARNESS_ID = 'generated-docs';
 
@@ -64,7 +64,7 @@ describe('the repository', () => {
 
   test('every block is current under a locale that orders letters otherwise', async ({ expect }) => {
     expect.hasAssertions();
-    const env = isolatedEnv({ LANG: 'lt_LT.UTF-8', LC_ALL: 'lt_LT.UTF-8' });
+    const env = { LANG: 'lt_LT.UTF-8', LC_ALL: 'lt_LT.UTF-8' };
     const done = await finished(['node', 'harness/scripts/gen-docs.ts', '--check'], { cwd: REPO_ROOT, env });
     expect({ status: done.status, stderr: done.stderr }).toStrictEqual({ status: EXIT_SUCCESS, stderr: '' });
   });

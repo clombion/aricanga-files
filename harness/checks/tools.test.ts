@@ -5,7 +5,7 @@
  * locked binary itself (`spawns.scan.ts`).
  */
 
-import { Project, ToolError, finished, outcomesOf } from '#lib/tools.ts';
+import { Project, ToolError, finished, outcomeOf, outcomesOf } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
 import { repoSpawns, spawnsIn } from './spawns.scan.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
@@ -63,6 +63,12 @@ describe('runs keeping how each ended', () => {
       { kind: 'finished', status: 0, stdout: 'absent' },
       { argv: ['planted-tool-that-does-not-exist'], kind: 'not-started' },
     ]);
+  });
+
+  test('untie a run from this one whatever environment it is handed', async ({ expect }) => {
+    expect.hasAssertions();
+    const ended = await outcomeOf(PRINTS_VITEST, { cwd: REPO_ROOT, env: { NODE_V8_COVERAGE: 'planted', VITEST: 'planted' } });
+    expect(ended).toMatchObject({ kind: 'finished', status: EXIT_CLEAN, stdout: 'absent' });
   });
 
   test('run every command at once: each of two waits for the other to start', async ({ expect }) => {

@@ -23,7 +23,7 @@ const TIMEOUT_MS = 300_000;
 /** The variables that tie a child run to this one. */
 const TIED_PREFIXES = new Prefixes(['VITEST', 'NODE_V8_COVERAGE']);
 
-/** Where a tool runs, and what it reads. */
+/** Where a tool runs, what it reads, and the variables it is given beside this run's untied environment. */
 interface ToolOptions {
   readonly cwd: string;
   readonly env?: Readonly<Record<string, string>>;
@@ -44,25 +44,27 @@ interface ProjectOptions {
 }
 
 /**
- * This process's environment without the variables that tie a child run to this one.
+ * This process's environment with some variables added or overridden, less every variable that ties a
+ * child run to this one, an added one included: a run through tools.ts is untied whatever it is handed.
  *
  * @param {Readonly<Record<string, string>>} extra - Variables to add or override.
  * @returns {Record<string, string>} The environment for a child run.
  */
 function isolatedEnv(extra: Readonly<Record<string, string>> = {}): Record<string, string> {
-  const env = Object.fromEntries(Object.entries(environment()).filter(([name]: readonly [string, string]) => !TIED_PREFIXES.starts(name)));
-  return { ...env, ...extra };
+  return Object.fromEntries(
+    Object.entries({ ...environment(), ...extra }).filter(([name]: readonly [string, string]) => !TIED_PREFIXES.starts(name)),
+  );
 }
 
 /**
  * Run a command to its end or its bound, keeping how it ended.
  *
  * @param {readonly string[]} argv - The command and its arguments.
- * @param {OutcomeOptions} options - Where it runs, what it reads and its bound; the environment defaults to `isolatedEnv()`.
+ * @param {OutcomeOptions} options - Where it runs, what it reads, its bound, and variables added to `isolatedEnv()`.
  * @returns {Promise<Outcome>} How it ended.
  */
 async function outcomeOf(argv: readonly string[], options: OutcomeOptions): Promise<Outcome> {
-  const ended = await run(argv, { env: options.env ?? isolatedEnv(), timeoutMs: TIMEOUT_MS, ...options });
+  const ended = await run(argv, { timeoutMs: TIMEOUT_MS, ...options, env: isolatedEnv(options.env) });
   return ended;
 }
 
@@ -87,7 +89,7 @@ async function outcomesOf(argvs: readonly (readonly string[])[], options: Outcom
  * Run a tool to its end, throwing if it could not start or outlived its bound.
  *
  * @param {readonly string[]} argv - The command and its arguments.
- * @param {ToolOptions} options - Where it runs and what it reads; the environment defaults to `isolatedEnv()`.
+ * @param {ToolOptions} options - Where it runs, what it reads, and variables added to `isolatedEnv()`.
  * @returns {Promise<Finished>} The finished run.
  */
 async function finished(argv: readonly string[], options: ToolOptions): Promise<Finished> {
@@ -233,4 +235,4 @@ class Project {
 }
 
 export { ToolError } from './tool-error.ts';
-export { bin, finished, isolatedEnv, outcomeOf, outcomesOf, Project };
+export { bin, finished, outcomeOf, outcomesOf, Project };
