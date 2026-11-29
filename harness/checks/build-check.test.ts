@@ -9,7 +9,7 @@
 
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { Project, SUCCEEDS } from '#lib/tools.ts';
-import { apps, checkBuild } from '#lib/build.ts';
+import { VITE_BUILD, apps, checkBuild } from '#lib/build.ts';
 import { describe, test } from 'vitest';
 import { importerOf } from '#lib/package-dirs.ts';
 import { inSequence } from '#lib/lists.ts';
@@ -60,6 +60,23 @@ describe('the repository', () => {
     });
     expect(results.filter((result) => result.status !== EXIT_CLEAN).map((result) => result.output)).toStrictEqual([]);
     expect(results.flatMap((result) => result.written)).toStrictEqual([]);
+  });
+});
+
+describe("a Vite build's reading", () => {
+  test("reads a failing build by Vite's own words, and refuses one that names no failed build", ({ expect }) => {
+    expect.hasAssertions();
+    const failed = {
+      argv: ['vite', 'build'],
+      kind: 'finished',
+      status: EXIT_FINDINGS,
+      stderr: 'error during build:\nplanted\n',
+      stdout: '',
+    } as const;
+    expect(VITE_BUILD.read(failed)).toBe(failed);
+    expect((): unknown => VITE_BUILD.read({ ...failed, stderr: 'Error: could not load the config\n' })).toThrow(
+      'a failing build names no "error during build"',
+    );
   });
 });
 

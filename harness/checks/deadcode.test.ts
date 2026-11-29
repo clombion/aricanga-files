@@ -48,7 +48,7 @@ const KNIP_IGNORES = Exemptions.grouped({
     'ignoreDependencies:xstate',
     'ignoreDependencies:zod',
   ],
-  'run by harness/scripts/dupes.ts through tools.bin, which knip cannot see': ['ignoreDependencies:jscpd'],
+  "run by harness/scripts/dupes.ts through tools.ts' toolOutcome, which knip cannot see": ['ignoreDependencies:jscpd'],
 });
 
 const PLANT_CONFIG: PlantedKnipConfig = {

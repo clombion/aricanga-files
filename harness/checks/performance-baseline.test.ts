@@ -1,11 +1,11 @@
 /** The performance baseline folds every run's reports into each project's slowest timings, and writes them sorted. */
 
-import { BASELINE, RUN_ARGUMENTS, recordBaseline, timingOf } from '#lib/performance-baseline.ts';
-import { Project, clean, whole } from '#lib/tools.ts';
+import { BASELINE, RUNNER, RUN_ARGUMENTS, recordBaseline, timingOf } from '#lib/performance-baseline.ts';
+import { Project, clean, tool } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
 import { list, object, parsed, stringOf } from '#lib/config.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
-import type { Finished } from '#lib/process.ts';
+import type { Outcome } from '#lib/process.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
 import { Scripted } from '#lib/doubles.ts';
 import { textOf } from '#lib/source-files.ts';
@@ -14,16 +14,13 @@ import { textOf } from '#lib/source-files.ts';
 const FIRST_RUN = 0;
 const NEXT_RUN = 1;
 
-/** The arguments after the runner's binary. */
-const AFTER_BINARY = 1;
-
 /**
  * The projects the performance spec's configuration runs, as Playwright lists them.
  *
  * @returns {Promise<readonly string[]>} Their names, sorted.
  */
 async function configuredProjects(): Promise<readonly string[]> {
-  const projects = await whole([...RUN_ARGUMENTS, '--list', '--reporter=json'], {
+  const projects = await tool(RUNNER, [...RUN_ARGUMENTS, '--list', '--reporter=json'], {
     cwd: REPO_ROOT,
     expected: clean((listed) => {
       const { config: listedConfig } = object(parsed(listed.stdout, 'the listing'), 'the listing');
@@ -59,25 +56,58 @@ async function results(whenFinished: (removal: () => Promise<void>) => void): Pr
   return project;
 }
 
+/** A run of the spec that exits clean, with no words. */
+const CLEAN_RUN: Outcome = { argv: [RUNNER], kind: 'finished', status: EXIT_CLEAN, stderr: '', stdout: '' };
+
 /**
  * A stand-in for the spec's runner: each scripted run writes its reports into the results directory,
  * and a run past the scripted ones trips.
  *
  * @param {Project} directory - The results directory.
  * @param {Scripted<string>} runs - The scripted run numbers, by call.
- * @returns {(argv: readonly string[]) => Promise<Finished>} The runner.
+ * @param {Outcome} ended - How each run ends, once it has written its reports.
+ * @returns {(name: string, args: readonly string[]) => Promise<Outcome>} The runner.
  */
 function runner(
   directory: Readonly<Project>,
   runs: Readonly<Pick<Scripted<string>, 'answer'>>,
-): (argv: readonly string[]) => Promise<Finished> {
+  ended: Outcome,
+): (name: string, args: readonly string[]) => Promise<Outcome> {
   let index = FIRST_RUN;
-  return async (argv: readonly string[]): Promise<Finished> => {
+  return async (): Promise<Outcome> => {
     const run = Number(runs.answer(`run ${String(index)}`));
     index += NEXT_RUN;
     await directory.writeAll(RUN_FILES.at(run) ?? []);
-    return { argv, kind: 'finished', status: EXIT_CLEAN, stderr: '', stdout: '' };
+    return ended;
   };
+}
+
+/**
+ * What the recording reports and writes over one run that ends as `ended`, or the refusal it stops with.
+ *
+ * @param {Project} directory - The results directory.
+ * @param {Outcome} ended - How the run ends.
+ * @returns {Promise<readonly string[]>} What it reported, the refusal last when it stopped.
+ */
+async function reportsOver(directory: Readonly<Project>, ended: Outcome): Promise<readonly string[]> {
+  const said: string[] = [];
+  try {
+    await recordBaseline({
+      out: (text) => {
+        said.push(text);
+      },
+      results: directory.root,
+      root: '/planted',
+      run: runner(directory, new Scripted({ 'run 0': '0' }), ended),
+      runs: 1,
+      write: async () => {
+        await Promise.resolve();
+      },
+    });
+  } catch (error: unknown) {
+    said.push(String(error));
+  }
+  return said;
 }
 
 describe('a recorded baseline', () => {
@@ -93,7 +123,7 @@ describe('a recorded baseline', () => {
       },
       results: directory.root,
       root: '/planted',
-      run: runner(directory, runs),
+      run: runner(directory, runs, CLEAN_RUN),
       runs: 2,
       write: async (relative, text) => {
         written.set(relative, await Promise.resolve(text));
@@ -106,10 +136,35 @@ describe('a recorded baseline', () => {
     expect(said).toStrictEqual(['performance run exited 0\n', 'performance run exited 0\n', 'baseline written for chromium, webkit\n']);
     expect(runs.calls).toStrictEqual(['run 0', 'run 1']);
   });
+});
 
-  test('runs the performance spec alone on one worker', ({ expect }) => {
+describe("a recorded baseline's report", () => {
+  test('names a run that failed with its status and its words, and stops at a run that did not finish', async ({
+    expect,
+    onTestFinished,
+  }) => {
     expect.hasAssertions();
-    expect(RUN_ARGUMENTS.slice(AFTER_BINARY)).toStrictEqual([
+    const directory = await results(onTestFinished);
+    const failed = await reportsOver(directory, {
+      argv: [RUNNER],
+      kind: 'finished',
+      status: 1,
+      stderr: 'Error: planted\n',
+      stdout: 'ran 0\n',
+    });
+    expect(failed).toStrictEqual(['performance run exited 1\nran 0\nError: planted\n', 'baseline written for chromium, webkit\n']);
+    const killed = await reportsOver(directory, { argv: [RUNNER], kind: 'signalled', signal: 'SIGKILL', stderr: 'half', stdout: '' });
+    expect(killed).toStrictEqual([
+      'ToolError: the performance run did not finish: {"argv":["playwright"],"kind":"signalled","signal":"SIGKILL","stderr":"half","stdout":""}',
+    ]);
+  });
+});
+
+describe('the performance run', () => {
+  test('runs the performance spec alone on one worker, through Playwright', ({ expect }) => {
+    expect.hasAssertions();
+    expect(RUNNER).toBe('playwright');
+    expect(RUN_ARGUMENTS).toStrictEqual([
       'test',
       '-c',
       'packages/characterisation/playwright.characterisation.config.ts',

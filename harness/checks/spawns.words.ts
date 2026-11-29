@@ -176,11 +176,11 @@ function namesBinary(word: string, bins: ReadonlySet<string>): boolean {
 function wordsProblem(words: readonly string[], bins: ReadonlySet<string>): string | undefined {
   const read = runOfWords(words.join(' '), words, { bins, poc: () => false });
   if (read.kind === 'tool') {
-    return `runs the locked binary ${read.tool} by name: run it through tools.ts (bin, a project's tool)`;
+    return `runs the locked binary ${read.tool} by name: run it through tools.ts (tool, whole, a project's tool)`;
   }
   const locked = words.slice(FIRST, WRAPPED_WORDS).find((word) => namesBinary(word, bins) || isInstalled(word));
   return read.kind === 'refused' && locked !== undefined
-    ? `runs the locked binary ${locked} wrapped or by a path of its own: run it through tools.ts (bin, a project's tool)`
+    ? `runs the locked binary ${locked} wrapped or by a path of its own: run it through tools.ts (tool, whole, a project's tool)`
     : undefined;
 }
 

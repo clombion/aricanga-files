@@ -1,7 +1,6 @@
 /** Runs jscpd once, with every flag stated here, and reads its JSON report. */
 
 import { JSCPD_FORMATS, isFile } from './source-files.ts';
-import { bin, outcomeOf } from './tools.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import type { Outcome } from './process.ts';
 import type { Run } from './dupes-report.ts';
@@ -11,6 +10,7 @@ import { noReport } from './dupes-report.ts';
 import { parsed } from './config.ts';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
+import { toolOutcome } from './tools.ts';
 
 /** What a scan covers: the checkout it runs in, the roots jscpd reads, and the files it must have scanned. */
 interface Target {
@@ -71,7 +71,7 @@ const RUNS: Vocabulary<Readonly<Record<Run, RunFacts>>> = new Vocabulary<Readonl
  * @returns {readonly string[]} The command and its arguments.
  */
 function command(flags: readonly string[], roots: readonly string[], output: string): readonly string[] {
-  return [bin('jscpd'), ...flags, ...COMMON, '--output', output, ...roots];
+  return ['jscpd', ...flags, ...COMMON, '--output', output, ...roots];
 }
 
 /** The report jscpd writes into its output folder. */
@@ -80,12 +80,13 @@ const REPORT = 'jscpd-report.json';
 /**
  * Start jscpd through the harness's runner of locked tools, in an environment untied from this run.
  *
- * @param {readonly string[]} argv - The command and its arguments.
+ * @param {readonly string[]} argv - The tool's binary name and its arguments.
  * @param {string} cwd - Where it runs.
  * @returns {Promise<Outcome>} How it ended.
  */
 async function defaultRunner(argv: readonly string[], cwd: string): Promise<Outcome> {
-  const ended = await outcomeOf(argv, { cwd, timeoutMs: TIMEOUT_MS });
+  const [name = '', ...args] = argv;
+  const ended = await toolOutcome(name, args, { cwd, timeoutMs: TIMEOUT_MS });
   return ended;
 }
 

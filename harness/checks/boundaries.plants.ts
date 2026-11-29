@@ -21,6 +21,10 @@ const CLIMB =
 const RUNNER =
   "only harness/lib/tools.ts imports process.ts' run: run a command through tools.ts (outcomeOf, finished, a project's run or tool)";
 
+/** The message of the refusal of tools.ts' `toolOutcome`, the scripts' run, to the checks. */
+const CHECKS =
+  "no check imports harness/lib/tools.ts' toolOutcome, the scripts' run: a check reads a locked tool whole (tool, whole, a project's tool)";
+
 /** The lint's fixtures, each at its real path. */
 const FIXTURES: readonly Fixture[] = [
   {
@@ -63,6 +67,34 @@ const FIXTURES: readonly Fixture[] = [
     text: "export { environment } from './process.ts';\nexport type { Outcome } from './process.ts';\n",
   },
   { fails: false, path: 'harness/lib/tools.ts', text: "export { run } from './process.ts';\n" },
+  {
+    fails: true,
+    path: 'harness/checks/script-run-named.ts',
+    reason: CHECKS,
+    text: "import { toolOutcome } from '#lib/tools.ts';\nexport const go = toolOutcome;\n",
+  },
+  {
+    fails: true,
+    path: 'harness/checks/script-run-alias.ts',
+    text: "import { toolOutcome as start } from '#lib/tools.ts';\nexport { start };\n",
+  },
+  {
+    fails: true,
+    path: 'harness/checks/script-run-namespace.ts',
+    text: "import * as tools from '#lib/tools.ts';\nexport const go = tools;\n",
+  },
+  { fails: true, path: 'harness/checks/script-run-process.ts', reason: RUNNER, text: "export { run } from '#lib/process.ts';\n" },
+  {
+    fails: false,
+    path: 'harness/checks/script-run-near.ts',
+    text: "import { tool, whole } from '#lib/tools.ts';\nexport { tool, whole };\n",
+  },
+  { fails: false, path: 'harness/lib/script-run-lib.ts', text: "export { toolOutcome } from './tools.ts';\n" },
+  {
+    fails: false,
+    path: 'harness/scripts/script-run.ts',
+    text: "import { toolOutcome } from '#lib/tools.ts';\nexport const go = toolOutcome;\n",
+  },
   { fails: true, path: 'packages/systems/chat/src/model/plant.ts', text: 'export const at = (): number => Date.now();\n' },
   { fails: true, path: 'packages/systems/chat/src/model/random.ts', text: 'export const id = (): number => Math.random();\n' },
   { fails: false, path: 'packages/systems/chat/src/state-near.ts', text: 'export const at = (): number => Date.now();\n' },
@@ -202,6 +234,7 @@ const BOUNDED: readonly unknown[] = [
   [['ui/view/**'], [['@p/app', '@p/app2', '@p/sys', '@p/sys2', '@p/view2']]],
   [['ui/view2/**'], [['@p/app', '@p/app2', '@p/sys', '@p/sys2', '@p/view']]],
   [['harness/**', './knip.config.ts', './oxlint.config.ts', './vitest.gate.config.ts'], []],
+  [['harness/checks/**'], []],
   [['harness/lib/tools.ts'], []],
 ];
 

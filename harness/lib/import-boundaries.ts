@@ -7,17 +7,19 @@
  * member's or not, is named by its package or an import alias. Each reason is its own refusal with
  * its own message. In the harness's code, only tools.ts imports process.ts' `run` value, by any
  * specifier, named, aliased, through a namespace or re-exported (a type import stays free): every
- * command a check runs goes through tools.ts. The lint grants every module the test
+ * command a check runs goes through tools.ts. No check imports tools.ts' `toolOutcome`, the scripts' run of a
+ * locked tool that keeps how it ended, by any form: a check reads a locked tool whole, through `tool` or
+ * `whole` (`ranWhole`). The lint grants every module the test
  * infrastructure by name: the `boundaries` check's scan alone holds that a production module
  * imports no non-production module, the test infrastructure included, by any form and through any
  * chain (`production-imports.ts`).
  */
 
+import { HARNESS_CHECKS, HARNESS_LIB } from './test-globs.ts';
 import type { Member, Population } from './scope.ts';
 import type { Role, ShippingRole } from './roles.ts';
 import type { GateOverride } from './oxlint-shape.ts';
 import { HARNESS_CODE } from './oxlint-files.ts';
-import { HARNESS_LIB } from './test-globs.ts';
 import type { MemberDir } from './package-dirs.ts';
 import { Vocabulary } from '#lint-rules/exemptions.ts';
 import { isEmpty } from './lists.ts';
@@ -61,9 +63,10 @@ const CLIMBS: readonly string[] = ['**/..', '**/../**', '**/..[?#]*'];
  * its own group, and the boundary test reads a group back by its message (`bounded`), so the
  * messages an override shows are distinct, held by the boundary test over every importer.
  */
-const REASONS: Vocabulary<Readonly<Record<'climb' | 'matrix' | 'poc' | 'runner', string>>> = new Vocabulary<
-  Readonly<Record<'climb' | 'matrix' | 'poc' | 'runner', string>>
+const REASONS: Vocabulary<Readonly<Record<'checks' | 'climb' | 'matrix' | 'poc' | 'runner', string>>> = new Vocabulary<
+  Readonly<Record<'checks' | 'climb' | 'matrix' | 'poc' | 'runner', string>>
 >({
+  checks: `no check imports ${HARNESS_LIB}tools.ts' toolOutcome, the scripts' run: a check reads a locked tool whole (tool, whole, a project's tool)`,
   climb:
     "no relative specifier climbs through a `..` segment: a module outside its importer's directory is named by its package or an import alias, where the importer may import it",
   matrix: `(the role matrix: MAY in ${HARNESS_LIB}import-boundaries.ts)`,
@@ -87,6 +90,9 @@ interface Group {
 
 /** The refusal of process.ts' `run` value, by any specifier that names process.ts. */
 const RUNNER: Group = { group: ['**/process.ts'], importNames: ['run'], message: REASONS.of('runner'), names: [] };
+
+/** The refusal of tools.ts' `toolOutcome` to the checks, by any specifier that names tools.ts. */
+const CHECK_RUNNER: Group = { group: ['**/tools.ts'], importNames: ['toolOutcome'], message: REASONS.of('checks'), names: [] };
 
 /** Whose modules a set of groups refuses: a member's, by its role, with its own directory; or the harness's, which has none. */
 type Importing = Readonly<{ importer: Role; own: MemberDir }> | Readonly<{ importer: 'harness' }>;
@@ -175,17 +181,19 @@ function refusing(files: readonly string[], groups: readonly Group[]): GateOverr
 
 /**
  * The import boundaries over a population: each member's directory under its role's refusals, then
- * the harness code's with process.ts' runner refused, then tools.ts's, the harness's refusals without
- * it (a later override's options replace an earlier one's).
+ * the harness code's with process.ts' runner refused, then the checks' with tools.ts' `toolOutcome` refused
+ * too, then tools.ts's, the harness's refusals without the runner (a later override's options replace an
+ * earlier one's).
  *
  * @param {Population} held - The population.
- * @returns {GateOverride[]} The overrides, one per member, one for the harness and one for tools.ts.
+ * @returns {GateOverride[]} The overrides, one per member, one for the harness, one for its checks and one for tools.ts.
  */
 function boundariesOf(held: Population): GateOverride[] {
   const harness = groupsOf(held, { importer: 'harness' });
   return [
     ...held.members.map((member) => refusing([`${member.dir}**`], groupsOf(held, { importer: member.role, own: member.dir }))),
     refusing(HARNESS_CODE, [...harness, RUNNER]),
+    refusing([`${HARNESS_CHECKS}**`], [...harness, RUNNER, CHECK_RUNNER]),
     refusing([RUNNER_OWNER], harness),
   ];
 }

@@ -93,14 +93,15 @@ function probe(pattern: Readonly<RegExp>, owner: string, scope: ProbeScope = EVE
 
 /**
  * A probe pattern of a run of a locked tool, by the tool's name in every spelling of a run of it:
- * its binary resolved (`bin('<tool>')`), a run read whole (`tool('<tool>'`), a planted project's run
- * after the expectation it is read by (`.tool(SUCCEEDS, '<tool>'`), and its `.bin` path joined.
+ * a run read whole (`tool('<tool>'`), a planted project's run after the expectation it is read by
+ * (`.tool(SUCCEEDS, '<tool>'`), a script's run (`toolOutcome('<tool>'`), and its `.bin` path joined (tools.ts'
+ * own).
  *
  * @param {string} tool - The tool's binary.
  * @returns {RegExp} The pattern.
  */
 function runsTool(tool: string): RegExp {
-  return new RegExp(String.raw`(?:\bbin\(|\btool\((?:[\w.]+(?:\([^()]*\))?,\s*)?|'\.bin',\s*)'${tool}'`, 'u');
+  return new RegExp(String.raw`(?:\btool\(\s*(?:[\w.]+(?:\([^()]*\))?,\s*)?|\btoolOutcome\(|'\.bin',\s*)'${tool}'`, 'u');
 }
 
 /** Every registered claim. */
@@ -176,7 +177,7 @@ const CLAIMS: readonly Claim[] = [
   {
     clause: "the one module of the harness that names a locked binary's path",
     path: `${HARNESS_LIB}tools.ts`,
-    probe: probe(/^function bin\(name: string\): string \{$/mu, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
+    probe: probe(/^async function toolOutcome\(name: string, args/mu, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
   },
   {
     clause: 'The one owner of starting a child process',

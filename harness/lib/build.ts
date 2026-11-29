@@ -3,8 +3,8 @@
  * mode into a temporary directory, and a build that writes into the checkout is a finding.
  */
 
+import { SUCCEEDS, findings, finished, tool } from './tools.ts';
 import { VITE_CONFIG, viteApps } from './test-globs.ts';
-import { bin, finished } from './tools.ts';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import type { Finished } from './process.ts';
 import { REPO_ROOT } from './paths.ts';
@@ -21,6 +21,17 @@ interface BuildResult {
   readonly output: string;
   readonly written: readonly string[];
 }
+
+/** The words Vite's build writes when it fails, so a failing build is told from a build that could not run. */
+const BUILD_FAILED = 'error during build';
+
+/** A build read whole: clean, or failing with Vite's own words for a failed build. */
+const VITE_BUILD: ReturnType<typeof findings<Finished>> = findings((done: Finished): Finished => {
+  if (!SUCCEEDS.statuses.includes(done.status) && !`${done.stdout}${done.stderr}`.includes(BUILD_FAILED)) {
+    throw new Error(`a failing build names no "${BUILD_FAILED}"`);
+  }
+  return done;
+});
 
 /** The width of a `git status --porcelain=v1` entry's status columns and their separator. */
 const STATUS_WIDTH = 3;
@@ -41,12 +52,12 @@ async function apps(): Promise<readonly string[]> {
  * @param {string} app - The app's directory.
  * @param {string} outDir - Where the build writes.
  * @param {string} cwd - The checkout the build runs in.
- * @returns {Promise<Finished>} The finished build.
+ * @returns {Promise<Finished>} The finished build, read whole (`VITE_BUILD`).
  */
 async function buildApp(app: string, outDir: string, cwd: string): Promise<Finished> {
-  const built = await finished(
+  const built = await tool(
+    'vite',
     [
-      bin('vite'),
       'build',
       app,
       '--config',
@@ -61,7 +72,7 @@ async function buildApp(app: string, outDir: string, cwd: string): Promise<Finis
       '--logLevel',
       'warn',
     ],
-    { cwd },
+    { cwd, expected: VITE_BUILD },
   );
   return built;
 }
@@ -159,5 +170,5 @@ async function checkBuild(app: string, root: string = REPO_ROOT): Promise<BuildR
   }
 }
 
-export { apps, checkBuild };
+export { VITE_BUILD, apps, checkBuild };
 export type { BuildResult };

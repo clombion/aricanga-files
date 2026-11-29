@@ -1,16 +1,19 @@
 /**
  * No module of the harness's code but tools.ts runs a locked binary itself (`spawns.scan.ts`).
  *
+ * None names a locked binary's path: tools.ts exports no `bin`, so tsc refuses a module that imports one.
+ *
  * A tool run that does not finish is refused, naming the command and how it ended; a run that keeps
  * how it ended does so for each command of several at once, run at once, each in an environment
  * untied from this run whatever it is handed, as every run through tools.ts is.
  */
 
 import { Project, SUCCEEDS, ToolError, clean, finished, outcomeOf, outcomesOf } from '#lib/tools.ts';
+import { REPO_ROOT, fromRoot } from '#lib/paths.ts';
 import { describe, test } from 'vitest';
 import { repoSpawns, spawnsIn } from './spawns.scan.ts';
 import { EXIT_CLEAN } from '#lib/exit-status.ts';
-import { REPO_ROOT } from '#lib/paths.ts';
+import { TSC_RUN } from '#lib/projects.ts';
 import { isEmpty } from '#lib/lists.ts';
 
 const HARNESS_ID = 'spawns';
@@ -163,12 +166,54 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ['an absolute .bin path', "export const argv = ['/repo/node_modules/.bin/oxlint'];\n", true],
   ['a locked binary named as a later argument', "await finished(['git', 'commit', '-m', 'oxlint'], { cwd: '.' });\n", false],
   ['a node script', "await finished([process.execPath, 'harness/scripts/gen-docs.ts', '--check'], { cwd: '.' });\n", false],
-  ['a resolved binary through tools.ts', "await finished([bin('oxlint'), '--help'], { cwd: '.' });\n", false],
+  ["a tool through tools.ts' toolOutcome", "await toolOutcome('oxlint', ['--help'], { cwd: '.' });\n", false],
   ["a tool through a project's tool", "await project.tool(SUCCEEDS, 'oxlint', '--help');\n", false],
   ["a tool through tools.ts' tool", "await tool('oxlint', ['--help'], { cwd: '.', expected: SUCCEEDS });\n", false],
   ['a command that is no locked binary, raw', "import { run } from './process.ts';\nawait run(['git', 'status'], OPTIONS);\n", false],
   ['no command at all', "import { run } from './process.ts';\nawait run([], OPTIONS);\n", false],
 ];
+
+/** The planted modules tsc reads beside the repository's tools.ts: what each imports, and whether tsc refuses it. */
+const PLANTED_IMPORTS: Readonly<Record<string, string>> = {
+  'bin.ts': "import { bin } from 'TOOLS';\nexport const path: string = bin('oxlint');\n",
+  'readers.ts': "import { tool, toolOutcome, whole } from 'TOOLS';\nexport { tool, toolOutcome, whole };\n",
+};
+
+/** A tsc diagnostic on a planted module: the module and the code. */
+const PLANTED_DIAGNOSTIC = /^(?<file>[\w.]+)\(\d+,\d+\): error (?<code>TS\d+):/u;
+
+/**
+ * The diagnostics tsc gives on the planted modules, each as its module and its code.
+ *
+ * @param {string} stdout - tsc's stdout.
+ * @returns {readonly string[]} The diagnostics, in tsc's order.
+ */
+function plantedCodes(stdout: string): readonly string[] {
+  return stdout.split('\n').flatMap((line) => {
+    const groups = PLANTED_DIAGNOSTIC.exec(line)?.groups;
+    return groups === undefined ? [] : [`${groups['file'] ?? ''} ${groups['code'] ?? ''}`];
+  });
+}
+
+describe("a locked binary's path", () => {
+  test("is tools.ts' own: tsc refuses a module that imports bin from it, and admits one that imports its readers", async ({ expect }) => {
+    expect.hasAssertions();
+    const project = await Project.create();
+    try {
+      const config = { extends: fromRoot('harness', 'tsconfig.json'), include: Object.keys(PLANTED_IMPORTS) };
+      await project.writeAll([
+        ['tsconfig.json', JSON.stringify(config)],
+        ...Object.entries(PLANTED_IMPORTS).map(
+          ([path, text]: readonly [string, string]) => [path, text.replace('TOOLS', fromRoot('harness', 'lib', 'tools.ts'))] as const,
+        ),
+      ]);
+      const done = await project.tool(TSC_RUN, 'tsc', '--noEmit', '-p', 'tsconfig.json', '--pretty', 'false');
+      expect(plantedCodes(done.stdout)).toStrictEqual(['bin.ts TS2305']);
+    } finally {
+      await project.remove();
+    }
+  });
+});
 
 describe('the spawn check', () => {
   test('finds no module but tools.ts running a locked binary itself', async ({ expect }) => {

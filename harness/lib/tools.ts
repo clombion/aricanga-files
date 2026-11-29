@@ -1,11 +1,8 @@
 /**
- * Runs the project's locked tools from the checks, bounded, on the repository or on a planted project
- * (a throwaway tree holding copies of this repository's configuration). Its `bin` makes it the one module of the harness that names a locked binary's path; that no module
- * but this one runs a locked binary is the spawn check's (`spawns.scan.ts`).
- * It runs a command in an environment untied from this run (`isolatedEnv`): to its end
- * (`finished`), or keeping how it ended (`outcomeOf`, `outcomesOf` for several at once). A locked
- * tool's run through `tool` or a project's `tool`, and a project's command (its `run`), are read whole
- * (`ranWhole`), against the expectation each reader gives (`clean`, `findings`, `SUCCEEDS`).
+ * Runs the project's locked tools, bounded, on the repository or on a planted project (a throwaway tree holding
+ * copies of its configuration). Its `toolOutcome` makes it the one module of the harness that names a locked binary's path;
+ * no other runs one (the spawn check, `spawns.scan.ts`). Every run is untied from this one (`isolatedEnv`);
+ * `tool`, `whole` and a project's `tool` and `run` read it whole (`ranWhole`), the others keep how it ended.
  */
 
 import { EXIT_CLEAN, EXIT_FINDINGS } from './exit-status.ts';
@@ -138,13 +135,17 @@ async function finished(argv: readonly string[], options: ToolOptions): Promise<
 }
 
 /**
- * The path of a locked tool's binary.
+ * Run a locked tool by its binary's name, keeping how it ended: `tool` reads it whole, and the scripts'
+ * reports read the whole outcome.
  *
  * @param {string} name - The tool's binary name.
- * @returns {string} Its path under `node_modules/.bin`.
+ * @param {readonly string[]} args - Its arguments.
+ * @param {OutcomeOptions} options - Where it runs, what it reads, its bound, and variables added to `isolatedEnv()`.
+ * @returns {Promise<Outcome>} How it ended.
  */
-function bin(name: string): string {
-  return fromRoot('node_modules', '.bin', name);
+async function toolOutcome(name: string, args: readonly string[], options: OutcomeOptions): Promise<Outcome> {
+  const ended = await outcomeOf([fromRoot('node_modules', '.bin', name), ...args], options);
+  return ended;
 }
 
 /**
@@ -168,7 +169,7 @@ async function whole<Reading>(argv: readonly string[], options: WholeOptions<Rea
  * @returns {Promise<Reading>} The reading.
  */
 async function tool<Reading>(name: string, args: readonly string[], options: WholeOptions<Reading>): Promise<Reading> {
-  const reading = await whole([bin(name), ...args], options);
+  const reading = await ranWhole(await toolOutcome(name, args, options), options.expected);
   return reading;
 }
 
@@ -296,4 +297,4 @@ class Project {
 }
 
 export { ToolError } from './tool-error.ts';
-export { bin, clean, findings, finished, outcomeOf, outcomesOf, Project, SUCCEEDS, tool, whole };
+export { clean, findings, finished, outcomeOf, outcomesOf, Project, SUCCEEDS, tool, toolOutcome, whole };

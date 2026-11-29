@@ -6,15 +6,15 @@
 
 import { REPO_ROOT, fromRoot } from '#lib/paths.ts';
 import { RUNS, recordBaseline } from '#lib/performance-baseline.ts';
-import { finished } from '#lib/tools.ts';
 import { out } from '#lib/output.ts';
+import { toolOutcome } from '#lib/tools.ts';
 import { writeText } from '#lib/source-files.ts';
 
 await recordBaseline({
   out,
   results: fromRoot('packages/characterisation/.output/results'),
   root: REPO_ROOT,
-  run: finished,
+  run: toolOutcome,
   runs: RUNS,
   write: writeText,
 });

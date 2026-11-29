@@ -5,13 +5,13 @@
  * printed so a failing hunt replays exactly.
  */
 
-import { bin, outcomesOf } from './tools.ts';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import type { Outcome } from './process.ts';
 import { REPO_ROOT } from './paths.ts';
 import { ROOT_CONFIG_MODULES } from './config-modules.ts';
 import { byKind } from './by-kind.ts';
 import { randomInt } from 'node:crypto';
+import { toolOutcome } from './tools.ts';
 
 /** One hunt: where it runs, the base seed, how many copies run at once and how often each test repeats. */
 interface Hunt {
@@ -60,15 +60,14 @@ const SEED_BOUND = 1_000_000;
 const FLAGS = new Accepted(['--seed', '--copies', '--repeats']);
 
 /**
- * The Vitest invocation of one copy of a hunt.
+ * The Vitest arguments of one copy of a hunt.
  *
  * @param {Hunt} options - The hunt.
  * @param {number} index - The copy's index.
- * @returns {readonly string[]} The copy's command and arguments.
+ * @returns {readonly string[]} The copy's arguments.
  */
-function copyArgv(options: Hunt, index: number): readonly string[] {
+function copyArgs(options: Hunt, index: number): readonly string[] {
   return [
-    bin('vitest'),
     'run',
     '--root',
     options.root,
@@ -111,8 +110,12 @@ function copyResult(outcome: Outcome, seed: number): CopyResult {
  * @returns {Promise<readonly Outcome[]>} How each copy ended, in copy order.
  */
 async function huntOutcomes(options: Hunt): Promise<readonly Outcome[]> {
-  const argvs = Array.from({ length: options.copies }, (_unused, index) => copyArgv(options, index));
-  const ended = await outcomesOf(argvs, { cwd: options.root, timeoutMs: COPY_TIMEOUT_MS });
+  const ended = await Promise.all(
+    Array.from({ length: options.copies }, async (_unused, index) => {
+      const one = await toolOutcome('vitest', copyArgs(options, index), { cwd: options.root, timeoutMs: COPY_TIMEOUT_MS });
+      return one;
+    }),
+  );
   return ended;
 }
 

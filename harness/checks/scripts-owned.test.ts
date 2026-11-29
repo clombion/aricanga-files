@@ -1,6 +1,7 @@
 /**
  * The entry scripts whose logic lives in its owner module (the coverage floor, jscpd, the performance
- * baseline) hand it the real streams, paths and tools, and end with the exit code it returns.
+ * baseline) hand it the real streams, paths and tools (the baseline's runner, tools.ts' `toolOutcome`, by its
+ * name), and end with the exit code it returns.
  */
 
 import { COVERAGE_DIR, DEBT, main as floorMain } from '#lib/coverage.ts';
@@ -10,7 +11,6 @@ import { STOOD_IN, exitOf, lastArgument } from './scripts.run.ts';
 import { describe, test, vi } from 'vitest';
 import { err, out } from '#lib/output.ts';
 import { main as dupesMain } from '#lib/dupes.ts';
-import { finished } from '#lib/tools.ts';
 import { writeText } from '#lib/source-files.ts';
 
 vi.mock(import('#lib/coverage.ts'), async (original) => {
@@ -46,7 +46,8 @@ describe('the owned entry scripts', { concurrent: false }, () => {
     expect.hasAssertions();
     await expect(exitOf(import('#scripts/performance-baseline.ts'))).resolves.toBeUndefined();
     const recording = lastArgument(vi.mocked(recordBaseline).mock.calls);
-    expect([recording.run, recording.write, recording.out]).toStrictEqual([finished, writeText, out]);
+    // A check imports no `toolOutcome` (the import boundaries), so the runner is named, not compared.
+    expect([recording.run.name, recording.write, recording.out]).toStrictEqual(['toolOutcome', writeText, out]);
     expect([recording.root, recording.results, recording.runs]).toStrictEqual([
       REPO_ROOT,
       fromRoot('packages/characterisation/.output/results'),

@@ -5,10 +5,11 @@
  */
 
 import { readFile, readdir } from 'node:fs/promises';
-import type { Finished } from './process.ts';
+import type { Outcome } from './process.ts';
 import type { Report } from './script-entries.ts';
-import { bin } from './tools.ts';
+import { ToolError } from './tool-error.ts';
 import { byCodeUnit } from './lists.ts';
+import { byKind } from './by-kind.ts';
 import { parsed } from './config.ts';
 import path from 'node:path';
 
@@ -18,12 +19,15 @@ interface Timing {
   readonly updates: number;
 }
 
-/** A baseline recording's inputs: where the spec writes its reports, how it is run, and where to report and write. */
+/**
+ * A baseline recording's inputs: where the spec writes its reports, how it is run (a locked tool's run that keeps
+ * how it ended, `toolOutcome`), and where to report and write.
+ */
 interface BaselineRun {
   readonly results: string;
   readonly root: string;
   readonly runs: number;
-  readonly run: (argv: readonly string[], options: Readonly<{ cwd: string }>) => Promise<Finished>;
+  readonly run: (name: string, args: readonly string[], options: Readonly<{ cwd: string }>) => Promise<Outcome>;
   readonly write: (relative: string, text: string) => Promise<void>;
   readonly out: Report;
 }
@@ -39,9 +43,11 @@ const ONE_RUN = 1;
 const INDENT = 2;
 const NO_TIME = 0;
 
-/** The spec's invocation: the performance tests alone, one worker. */
+/** The spec's runner, a locked tool. */
+const RUNNER = 'playwright';
+
+/** The spec's arguments: the performance tests alone, one worker. */
 const RUN_ARGUMENTS: readonly string[] = [
-  bin('playwright'),
   'test',
   '-c',
   'packages/characterisation/playwright.characterisation.config.ts',
@@ -100,6 +106,32 @@ function slower(timing: Readonly<Timing>, slowest: Readonly<Timing> | undefined)
 }
 
 /**
+ * Stop the recording at a run that did not finish, naming how it ended.
+ *
+ * @param {Outcome} stopped - How the run ended.
+ * @returns {never} Never: it throws.
+ */
+function unfinished(stopped: Outcome): never {
+  throw new ToolError(`the performance run did not finish: ${JSON.stringify(stopped)}`);
+}
+
+/**
+ * What one run of the spec reports: its status with its words, as the stress and dupes scripts report
+ * theirs; a run that did not finish (a signal, its bound, not started) stops the recording, naming how it ended.
+ *
+ * @param {Outcome} outcome - How the run ended.
+ * @returns {string} The report.
+ */
+function runReport(outcome: Outcome): string {
+  return byKind(outcome, {
+    finished: (done) => `performance run exited ${String(done.status)}\n${done.stdout}${done.stderr}`,
+    'not-started': unfinished,
+    signalled: unfinished,
+    'timed-out': unfinished,
+  });
+}
+
+/**
  * Run the spec once and fold its reports into the baseline.
  *
  * @param {BaselineRun} recording - Where the reports land, how the spec runs, and the report.
@@ -110,8 +142,7 @@ async function recordRun(
   recording: Readonly<BaselineRun>,
   baseline: Readonly<ReadonlyMap<string, Timing>>,
 ): Promise<ReadonlyMap<string, Timing>> {
-  const finished = await recording.run(RUN_ARGUMENTS, { cwd: recording.root });
-  recording.out(`performance run exited ${finished.status}\n`);
+  recording.out(runReport(await recording.run(RUNNER, RUN_ARGUMENTS, { cwd: recording.root })));
   const directories = await readdir(recording.results);
   const reports = await Promise.all(
     directories.map(async (directory) => {
@@ -163,4 +194,4 @@ async function recordBaseline(recording: Readonly<BaselineRun>): Promise<void> {
   recording.out(`baseline written for ${Object.keys(sorted).join(', ')}\n`);
 }
 
-export { BASELINE, recordBaseline, RUN_ARGUMENTS, RUNS, timingOf };
+export { BASELINE, recordBaseline, RUN_ARGUMENTS, RUNNER, RUNS, timingOf };

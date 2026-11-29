@@ -33,8 +33,8 @@ import { plantedPopulation } from '#lib/planted-population.ts';
 
 const HARNESS_ID = 'boundaries';
 
-/** The distinct messages of the reasons over every importer: the matrix rows of the four shipping roles, the POC, a climb, process.ts' runner. */
-const REASON_COUNT = 7;
+/** The distinct messages of the reasons over every importer: the matrix rows of the four shipping roles, the POC, a climb, process.ts' runner, tools.ts' toolOutcome to the checks. */
+const REASON_COUNT = 8;
 
 describe('the boundary lint', () => {
   test('fails each must-fail fixture and passes each must-pass fixture', async ({ expect }) => {
