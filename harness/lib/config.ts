@@ -6,6 +6,7 @@
  * of the tools it runs (pnpm's listing, Vitest's and jscpd's).
  */
 
+import { commandsOf, taskOf } from './task-grammar.ts';
 import { textOf } from './source-files.ts';
 
 /** A refusal of a configuration value, or a tool's report, of the wrong shape. */
@@ -13,7 +14,7 @@ class ConfigError extends Error {
   public override readonly name = 'ConfigError';
 }
 
-/** A task of the root `package.json`: its script split into the commands `&&` chains. */
+/** A task of the root `package.json`: its script split into its commands by the task grammar (`commandsOf`). */
 interface Task {
   readonly name: string;
   readonly script: string;
@@ -27,9 +28,6 @@ interface Hook {
   readonly run: string;
   readonly useStdin: boolean;
 }
-
-/** A command that runs another task, capturing its name as `task`. */
-const RUN = /^pnpm run (?<task>[\w:.-]+)$/u;
 
 /**
  * A plain JSON object, or a refusal naming what it was instead.
@@ -139,20 +137,20 @@ function tasks(packageJson: unknown): ReadonlyMap<string, Task> {
   const scripts = object(object(packageJson, 'package.json')['scripts'] ?? {}, 'scripts');
   return new Map(
     Object.entries(stringRecord(scripts, 'scripts')).map(([name, script]: readonly [string, string]) => {
-      const task: Task = { commands: script.split('&&').map((command) => command.trim()), name, script };
+      const task: Task = { commands: commandsOf(script), name, script };
       return [name, task] as const;
     }),
   );
 }
 
 /**
- * Whether a command does nothing but run another task.
+ * Whether a command does nothing but run another task, read by the task grammar.
  *
  * @param {string} command - One command of a task's script.
- * @returns {boolean} Whether it is `pnpm run <task>`.
+ * @returns {boolean} Whether it is `pnpm run <task>`, with any arguments it forwards.
  */
 function runsTask(command: string): boolean {
-  return RUN.test(command);
+  return taskOf(command) !== undefined;
 }
 
 /**
@@ -163,7 +161,7 @@ function runsTask(command: string): boolean {
  */
 function runs(task: Task): readonly string[] {
   return task.commands.flatMap((command) => {
-    const name = RUN.exec(command)?.groups?.['task'];
+    const name = taskOf(command);
     return name === undefined ? [] : [name];
   });
 }

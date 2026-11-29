@@ -59,8 +59,9 @@ plan it and have the plan verified before building it.
 ## agent-environment
 
 - Use a temporary folder of your own, never one another agent may write.
-- Run tools only from this checkout's own installation (`pnpm exec`, `pnpm run`); never through
-  an unlocked runner such as `npx` or `pnpm dlx`.
+- Run tools only from this checkout's own installation: a task or a hook runs a tool as its locked
+  binary or by `pnpm run <task>` (the task grammar, `harness/lib/task-grammar.ts`), and a shell runs
+  one by `pnpm exec` or `pnpm run`; never through an unlocked runner such as `npx` or `pnpm dlx`.
 - A bounded command logs to a file, never through a pipe, and its bound covers every wait before
   it.
 

@@ -5,9 +5,11 @@
  * write a file of the checkout: no fixer (`--fix`, `--write`, a formatter without `--check`), no
  * doc generation without `--check`, no snapshot update, no emitting `tsc`, no install but the
  * frozen lockfile check, no hook install, no git write and no shell redirection. Every task that
- * runs a tool starts with `lock:check`, and nothing runs an unlocked tool runner. The hooks:
- * pre-commit runs `pnpm run check:fast`, pre-push runs `pnpm run check` and the pushed-subjects
- * check, commit-msg runs commitlint, and no other hook or remote config is declared.
+ * runs a tool starts with `lock:check`. Every task and hook command is a form of the task grammar
+ * (`task-grammar.ts`): a tool runs as its locked binary, never wrapped or through an unlocked runner.
+ * The hooks: pre-commit runs `pnpm run check:fast`, pre-push runs `pnpm run check` and the
+ * pushed-subjects check, commit-msg runs the `commitlint` task, and no other hook or remote config is
+ * declared.
  */
 
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
@@ -15,8 +17,8 @@ import type { Hook, Task } from '#lib/config.ts';
 import { LOCK_CHECK, lockCheckAfter, lockCheckArguments } from './gate.lock.ts';
 import { closure, hooks, repoHooks, runsTask, tasks } from '#lib/config.ts';
 import { describe, test } from 'vitest';
+import { grammarProblems, repoGrammar, repoSources, repoTasks } from '#lib/repo-tasks.ts';
 import { Accepted } from '#lint-rules/exemptions.ts';
-import { repoTasks } from '#lib/repo-tasks.ts';
 
 const HARNESS_ID = 'gate';
 
@@ -31,7 +33,6 @@ const WRITERS: readonly (readonly [RegExp, string])[] = [
   [/\bgit (?:add|commit|checkout|stash|reset|restore)\b/u, 'a git write'],
   [/(?<![0-9&])>{1,2}(?!&)/u, 'a redirection writes a file'],
 ];
-const UNLOCKED_RUNNERS = /\b(?:npx|pnpx|pnpm dlx|bunx|yarn dlx|uvx)\b/u;
 const GATE_TESTS = ['pnpm run test', 'pnpm run test:browser'];
 /** A planted writer is one problem of its task. */
 const ONE_PROBLEM = 1;
@@ -85,16 +86,6 @@ function gateProblems(every: ReadonlyMap<string, Task>): readonly string[] {
 }
 
 /**
- * The commands that run an unlocked tool runner.
- *
- * @param {readonly string[]} commands - The commands.
- * @returns {readonly string[]} The commands that run an unlocked tool runner.
- */
-function runnerProblems(commands: readonly string[]): readonly string[] {
-  return commands.filter((command) => UNLOCKED_RUNNERS.test(command)).map((command) => `unlocked runner: ${command}`);
-}
-
-/**
  * What breaks the hook rules.
  *
  * @param {readonly Hook[]} declared - The hooks `lefthook.json` declares.
@@ -112,7 +103,7 @@ function hookProblems(declared: readonly Hook[]): readonly string[] {
   const expected: readonly (readonly [string, readonly string[]])[] = [
     ['pre-commit', ['pnpm run check:fast']],
     ['pre-push', ['node harness/scripts/check-pushed.ts', 'pnpm run check']],
-    ['commit-msg', ['pnpm exec commitlint --edit {1}']],
+    ['commit-msg', ['pnpm run commitlint --edit {1}']],
   ];
   for (const [hook, wanted] of expected) {
     if (JSON.stringify(runs(hook)) !== JSON.stringify(wanted)) {
@@ -161,11 +152,10 @@ describe('the repository', () => {
     expect(gateProblems(repoTaskMap)).toStrictEqual([]);
   });
 
-  test('no task or hook runs an unlocked tool', async ({ expect }) => {
+  test('every task and hook command is a form of the task grammar, so no tool runs wrapped or unlocked', async ({ expect }) => {
     expect.hasAssertions();
-    const [repoTaskMap, repoHookList] = await Promise.all([repoTasks(), repoHooks()]);
-    const commands = [...repoTaskMap.values()].flatMap((task) => task.commands);
-    expect(runnerProblems([...commands, ...repoHookList.map((hook) => hook.run)])).toStrictEqual([]);
+    const [grammar, sources] = await Promise.all([repoGrammar(), repoSources()]);
+    expect(grammarProblems(sources, grammar)).toStrictEqual([]);
   });
 
   test('the hooks run the gate', async ({ expect }) => {
@@ -232,14 +222,6 @@ describe('the gate check, followed into tasks', () => {
     });
     expect(gateProblems(shape)).toStrictEqual(['check:fast runs the tests', 'check is not check:fast plus the tests']);
   });
-
-  test.for(['npx jscpd', 'pnpm dlx knip', 'pnpx oxlint', 'bunx x', 'yarn dlx x', 'uvx ruff'])(
-    'sees the unlocked runner %s',
-    (command, { expect }) => {
-      expect.hasAssertions();
-      expect(runnerProblems([command, 'oxlint'])).toStrictEqual([`unlocked runner: ${command}`]);
-    },
-  );
 });
 
 describe('the hook check', () => {
@@ -254,7 +236,7 @@ describe('the hook check', () => {
       'post-merge.late: not an expected hook type',
       'pre-commit runs ["oxlint"], not ["pnpm run check:fast"]',
       'pre-push runs ["node harness/scripts/check-pushed.ts"], not ["node harness/scripts/check-pushed.ts","pnpm run check"]',
-      'commit-msg runs [], not ["pnpm exec commitlint --edit {1}"]',
+      'commit-msg runs [], not ["pnpm run commitlint --edit {1}"]',
       'pre-push pushed-subjects does not read the pushed refs on its standard input',
     ]);
   });

@@ -7,7 +7,8 @@
 
 import { ROOT_CONFIG_MODULES, ROOT_MODULES } from '#lib/config-modules.ts';
 import { describe, test } from 'vitest';
-import { repoTasks, runsOf } from '#lib/repo-tasks.ts';
+import { repoGrammar, runsOf, toolRunsOf } from '#lib/repo-tasks.ts';
+import type { ToolRun } from '#lib/repo-tasks.ts';
 import { object } from '#lib/config.ts';
 import { population } from '#lib/scope.ts';
 
@@ -17,17 +18,20 @@ const NONE = 0;
 /** The word after a flag: its value. */
 const VALUE = 1;
 
+/** The planted naming check's locked binaries. */
+const FORMS = { bins: new Set(['oxlint', 'oxlintx']), poc: (): boolean => false };
+
 /**
- * The invocations of a tool (`runsOf`) that do not name its configuration module: no word after the
- * flag is the module.
+ * The invocations of a tool (`runsOf`, over the task grammar's tool runs) that do not name its
+ * configuration module: no word after the flag is the module.
  *
- * @param {readonly string[]} commands - The commands.
+ * @param {readonly ToolRun[]} runs - The tool runs.
  * @param {readonly [string, string, string]} naming - The tool, its configuration flag and the module.
  * @returns {readonly (readonly string[])[]} The arguments of each invocation that names no module.
  */
-function unnamed(commands: readonly string[], naming: readonly [string, string, string]): readonly (readonly string[])[] {
+function unnamed(runs: readonly ToolRun[], naming: readonly [string, string, string]): readonly (readonly string[])[] {
   const [tool, flag, module] = naming;
-  return runsOf(commands, tool).filter((args) => !args.some((word, index) => word === flag && args[index + VALUE] === module));
+  return runsOf(runs, tool).filter((args) => !args.some((word, index) => word === flag && args[index + VALUE] === module));
 }
 
 describe('the repository', () => {
@@ -35,8 +39,8 @@ describe('the repository', () => {
     expect,
   }) => {
     expect.hasAssertions();
-    const repoTaskMap = await repoTasks();
-    const commands = [...repoTaskMap.values()].flatMap((task) => task.commands);
+    const grammar = await repoGrammar();
+    const commands = [...grammar.every.values()].flatMap((task) => toolRunsOf(task.script, grammar));
     expect([
       unnamed(commands, ['oxlint', '-c', ROOT_CONFIG_MODULES.oxlint]),
       unnamed(commands, ['knip', '--config', ROOT_CONFIG_MODULES.knip]),
@@ -55,7 +59,10 @@ describe('the repository', () => {
 describe('the naming check', () => {
   test('sees a tool run naming another configuration module, or none, and no other tool', ({ expect }) => {
     expect.hasAssertions();
-    const commands = ['oxlint -c oxlint.config.ts', 'oxlint -c oxlint.config.ts.old', 'oxlint', 'oxlintx -c other.json'];
+    const commands = toolRunsOf('oxlint -c oxlint.config.ts && oxlint -c oxlint.config.ts.old && oxlint && oxlintx -c other.json', {
+      every: new Map(),
+      forms: FORMS,
+    });
     expect(unnamed(commands, ['oxlint', '-c', 'oxlint.config.ts'])).toStrictEqual([['-c', 'oxlint.config.ts.old'], []]);
   });
 });

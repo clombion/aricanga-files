@@ -12,7 +12,7 @@
   },
   "commit-msg": {
     "commands": {
-      "commitlint": { "run": "pnpm exec commitlint --edit {1}" }
+      "commitlint": { "run": "pnpm run commitlint --edit {1}" }
     }
   }
 }

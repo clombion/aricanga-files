@@ -57,6 +57,8 @@ const EXEMPT = new Exemptions({
     'reads the name of every tracked manifest, the POC reference included, since a reference may name any package of the checkout',
   [site('harness/checks/harness-paths.test.ts', READ)]:
     "reads harness/lint-rules/package.json's import map, which is no population's manifest: it is held to the harness's directory owners",
+  [site('harness/lib/repo-tasks.ts', READ)]:
+    "reads the bin field of each root dependency's installed manifest, the task grammar's locked binaries: an installed package's manifest is no population's",
   [site('harness/checks/json-files.test.ts', READ)]:
     "parses every held package.json for its dependency groups, harness/lint-rules/package.json included, which is no population's manifest: a package listed twice is a fact of the file",
 });

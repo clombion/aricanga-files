@@ -13,7 +13,7 @@ import type { KnipConfig, PlantedKnipConfig } from '#lib/knip-config.ts';
 import { ROOT_CONFIG_MODULES, knipConfig } from '#lib/config-modules.ts';
 import { deadcodeRuns, ignoreEntries, issueTypes, knip, plantedKnipRuns, repoIgnoreEntries, strictnessProblems } from '#lib/deadcode.ts';
 import { describe, test } from 'vitest';
-import { runsOf, substituted } from '#lib/repo-tasks.ts';
+import { runsOf, substituted, toolRunsOf } from '#lib/repo-tasks.ts';
 import { Exemptions } from '#lint-rules/exemptions.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
 import type { Run } from '#lib/deadcode.ts';
@@ -187,12 +187,14 @@ describe('the deadcode check, on planted configs', () => {
     ]);
   });
 
-  test("reads a tool's invocations by its binary, the first word exactly, and replaces only the config flag's value", ({ expect }) => {
+  test("reads a tool's invocations by its binary, through the task grammar, and replaces only the config flag's value", ({ expect }) => {
     expect.hasAssertions();
-    expect(runsOf(['knipx --config x.ts', 'knip --config knip.config.ts --production', 'pnpm run knip', 'knip'], 'knip')).toStrictEqual([
-      ['--config', 'knip.config.ts', '--production'],
-      [],
-    ]);
+    const forms = { bins: new Set(['knip', 'knipx']), poc: (): boolean => false };
+    const runs = toolRunsOf('knipx --config x.ts && knip --config knip.config.ts --production && pnpm run knip && knip', {
+      every: new Map(),
+      forms,
+    });
+    expect(runsOf(runs, 'knip')).toStrictEqual([['--config', 'knip.config.ts', '--production'], []]);
     expect(substituted(['--fix', '-c', 'oxlint.config.ts', '-c'], '-c', 'planted.json')).toStrictEqual([
       '--fix',
       '-c',

@@ -7,7 +7,11 @@ records, for every check below, whether this project implements it.
 ## The gate
 
 `pnpm run check` is the gate and writes no file; `pnpm run fix` applies the fixers and writes the
-generated blocks of the docs. `pnpm run fix` writes this table from `package.json`.
+generated blocks of the docs. Every task and hook command is a form of the task grammar
+(`harness/lib/task-grammar.ts`): `pnpm run <task>`, a locked binary, `node <script>`,
+`pnpm install …` or, until the POC is deleted, `bash <POC script>`, joined by `&&`, `||`, `;` or
+`|`; a hook runs a tool through a task (`pnpm run commitlint`). A computed-config tool names its
+configuration module (`-c`, `--config`). `pnpm run fix` writes this table from `package.json`.
 
 <!-- generated: tasks -->
 | Command | Runs |
@@ -26,6 +30,7 @@ generated blocks of the docs. `pnpm run fix` writes this table from `package.jso
 | `pnpm run test` | `pnpm run lock:check && vitest run --config vitest.gate.config.ts --coverage && node harness/scripts/coverage-floor.ts` |
 | `pnpm run test:browser` | `pnpm run lock:check && playwright test -c packages/characterisation/playwright.characterisation.config.ts --grep-invert @performance && playwright test -c packages/characterisation/playwright.characterisation.config.ts --grep @performance --workers=1 && playwright test -c experiences/sandbox/playwright.sandbox.config.ts` |
 | `pnpm run test:stress` | `pnpm run lock:check && node harness/scripts/stress.ts` |
+| `pnpm run commitlint` | `pnpm run lock:check && commitlint` |
 | `pnpm run fix` | `oxlint -c oxlint.config.ts --fix && oxfmt && node harness/scripts/gen-docs.ts` |
 <!-- end: tasks -->
 

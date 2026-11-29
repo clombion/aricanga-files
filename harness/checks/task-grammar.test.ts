@@ -1,0 +1,86 @@
+/**
+ * The task grammar reads every command of a task's or a hook's script as one of its five forms, split
+ * on `&&`, `||`, `;` and `|` outside quotes, and refuses every other command: a wrapped or unlocked
+ * tool, an installed package's entry run by `node`, a script `bash` runs outside the POC, a
+ * substitution, a subshell, a background job, and a `pnpm run` of a task the manifest lacks.
+ */
+
+import { commandsOf, readScript } from '#lib/task-grammar.ts';
+import { describe, test } from 'vitest';
+import { grammarProblems, lockedBinaries, sourcesOf } from '#lib/repo-tasks.ts';
+import type { Forms } from '#lib/task-grammar.ts';
+import { tasks } from '#lib/config.ts';
+
+/** The planted grammar's locked binaries and its POC directory. */
+const FORMS: Forms = { bins: new Set(['knip', 'oxlint', 'playwright']), poc: (script) => script.startsWith('poc/') };
+
+/**
+ * What the grammar refuses in one planted task's script.
+ *
+ * @param {string} script - The planted task's script.
+ * @returns {readonly string[]} Its problems.
+ */
+function problemsOf(script: string): readonly string[] {
+  const every = tasks({ scripts: { other: 'oxlint', planted: script } });
+  return grammarProblems(
+    sourcesOf(every).filter((source) => source.where === 'planted'),
+    { every, forms: FORMS },
+  );
+}
+
+describe('the task grammar', () => {
+  test.for([
+    'pnpm run other',
+    'pnpm run other --edit {1}',
+    'oxlint -c oxlint.config.ts',
+    'node harness/scripts/gen-docs.ts --check',
+    'pnpm install --frozen-lockfile --lockfile-only',
+    'bash poc/lint.sh',
+    "playwright test --project='Mobile Safari' && knip || oxlint; oxlint --format json | oxlint",
+    'oxlint 2>&1',
+    'oxlint \'$(not run)\' "a | b"',
+  ])('reads each form: %s', (script, { expect }) => {
+    expect.hasAssertions();
+    expect(problemsOf(script)).toStrictEqual([]);
+  });
+
+  test.for([
+    ['pnpm exec oxlint', 'runs no form'],
+    ['npx knip', 'runs no form'],
+    ['pnpx oxlint', 'runs no form'],
+    ['pnpm dlx knip', 'runs no form'],
+    ['CI=1 oxlint', 'runs no form'],
+    ['env CI=1 oxlint', 'runs no form'],
+    ['cross-env CI=1 oxlint', 'runs no form'],
+    ["sh -c 'oxlint'", 'runs no form'],
+    ['node_modules/.bin/oxlint', 'runs no form'],
+    ['node node_modules/oxlint/bin/oxlint', "an installed package's entry"],
+    ['bash scripts/lint.sh', 'outside the POC'],
+    ['oxlint; rm -rf x', 'runs no form'],
+    ['oxlint $(cat files)', 'a command substitution'],
+    ['oxlint "`cat files`"', 'a command substitution'],
+    ['(oxlint)', 'a subshell'],
+    ['oxlint &', 'a background job'],
+    ['pnpm run absent', 'runs no task named absent'],
+  ] as const)('refuses %s', ([script, reason], { expect }) => {
+    expect.hasAssertions();
+    expect(problemsOf(script)).toStrictEqual([expect.stringContaining(reason)]);
+  });
+});
+
+describe('the task grammar, read by its parts', () => {
+  test('splits a script on its operators outside quotes, and keeps each command as written', ({ expect }) => {
+    expect.hasAssertions();
+    expect(commandsOf(`a 'x && y' && b "|" || c ; d | e`)).toStrictEqual([`a 'x && y'`, 'b "|"', 'c', 'd', 'e']);
+    expect(readScript(`oxlint "**/*.css" --x='a b'`, FORMS)).toStrictEqual([
+      { args: ['**/*.css', '--x=a b'], kind: 'tool', tool: 'oxlint' },
+    ]);
+  });
+
+  test("reads the locked binaries from the root manifest's dependencies and their installed bin fields", async ({ expect }) => {
+    expect.hasAssertions();
+    const bins = await lockedBinaries();
+    const asked = ['commitlint', 'knip', 'knip-bun', 'oxlint', 'tsc', 'tsgolint', 'vitest', 'npx', 'pnpm', 'esbuild', 'acorn'];
+    expect(asked.filter((bin) => bins.has(bin))).toStrictEqual(['commitlint', 'knip', 'knip-bun', 'oxlint', 'tsc', 'tsgolint', 'vitest']);
+  });
+});
