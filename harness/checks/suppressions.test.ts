@@ -6,8 +6,7 @@
  * - `oxlint-disable*` and `stylelint-disable*` name their rules and end with `-- <reason>`;
  *   a `biome-ignore` is refused, since Biome checks nothing here;
  * - `@ts-expect-error` ends with `-- <reason>`; `@ts-ignore` and `@ts-nocheck` are refused;
- * - `eslint-disable*` is refused: oxlint does not honour it here (`respectEslintDisableDirectives`
- *   is off), so it is dead text;
+ * - `eslint-disable*` is refused: oxlint does not honour it here (`respectEslintDisableDirectives` is off), so it is dead text;
  * - a directive of a tool that does not check the file's type is refused;
  * - a coverage pragma (`v8`, `c8` or `istanbul` `ignore`) is a suppression of the coverage floor.
  *
@@ -34,6 +33,10 @@ const HARNESS_ID = 'suppressions';
 
 /** The suppressions the code holds, keyed by `site(path, tool:rule)`, with their counts and reasons. */
 const SUPPRESSIONS = new CountedExemptions({
+  [site('harness/checks/process-orders.plants.ts', 'oxlint:unicorn/prefer-event-target')]: {
+    count: 1,
+    reason: 'a child is an EventEmitter',
+  },
   [site('experiences/sandbox/src/sheet.ts', 'oxlint:node/no-sync')]: {
     count: 1,
     reason: 'replaceSync is CSSOM, not Node I/O: the async replace would let a shadow root paint unstyled first',

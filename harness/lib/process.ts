@@ -71,17 +71,32 @@ function statusOf(closed: readonly unknown[]): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
+/** What a child's standard input did: whether all of its input was written, and its failure, once there is one. */
+interface Fed {
+  written: boolean;
+  failure?: string;
+}
+
+/** Why a run did not start when its child ended before all of its input was written and stdin did not fail. */
+const UNREAD = 'the child ended before reading all of its input';
+
 /**
- * Give a child its input, if it has any, and close its standard input. A child that ends without
- * reading what it was given leaves the pipe failing (EPIPE): such a run could not be given what it
- * reads, and counts as not started, as a synchronous run reports it.
+ * Give a child its input, if it has any, and close its standard input. A child that ends before its
+ * input is all written did not get what it reads: such a run counts as not started, as a synchronous
+ * run reports it. The pipe (a socket) may fail then (EPIPE), but Node may as well drop the write
+ * unflushed when the child exits, with no failure, or the failure may come after the child closed;
+ * so what decides is whether stdin finished (`finish`: every byte handed to the socket), not the
+ * failure. An unread remainder the socket's buffer holds counts as written.
  *
  * @param {Readonly<Pick<Writable, 'end' | 'on'>>} stdin - The child's standard input.
  * @param {string | undefined} input - What the child reads, if anything.
- * @returns {{ failure?: string }} Holds the pipe's failure, once there is one.
+ * @returns {Fed} Whether its input was all written, and the pipe's failure, as they happen.
  */
-function feed(stdin: Readonly<Pick<Writable, 'end' | 'on'>>, input: string | undefined): { failure?: string } {
-  const piped: { failure?: string } = {};
+function feed(stdin: Readonly<Pick<Writable, 'end' | 'on'>>, input: string | undefined): Fed {
+  const piped: Fed = { written: false };
+  stdin.on('finish', () => {
+    piped.written = true;
+  });
   stdin.on('error', (error: Readonly<Error>) => {
     piped.failure = error.message;
   });
@@ -153,7 +168,11 @@ async function run(argv: readonly string[], options: RunOptions): Promise<Outcom
   const piped = feed(child.stdin, options.input);
   const closing: Promise<Closed> = Promise.all([once(child, 'close'), text(child.stdout), text(child.stderr)]);
   const outcome = await closeOf(argv, bound, closing);
-  return fedOrNot(outcome ?? { argv, kind: 'timed-out', timeoutMs: options.timeoutMs }, piped.failure);
+  const unwritten = options.input !== undefined && !piped.written;
+  return fedOrNot(
+    outcome ?? { argv, kind: 'timed-out', timeoutMs: options.timeoutMs },
+    unwritten ? (piped.failure ?? UNREAD) : piped.failure,
+  );
 }
 
 export { environment, run };
