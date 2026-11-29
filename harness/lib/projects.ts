@@ -14,17 +14,25 @@ const BASE = 'tsconfig.base.json';
 
 const PROJECT = /(?:^|\/)tsconfig(?:\.[a-z]+)?\.json$/u;
 
-/** A diagnostic line of tsc's plain output (`--pretty false`): `file(line,col): error TSnnnn: …`, or `error TSnnnn: …` on no file. */
-const DIAGNOSTIC = /^(?:.+\(\d+,\d+\): )?error TS\d+: /mu;
+/** A diagnostic of tsc's plain output (`--pretty false`) on a file: `file(line,col): error TSnnnn: …`. */
+const DIAGNOSTIC = /^.+\(\d+,\d+\): error TS\d+: /mu;
+
+/** An error tsc gives on no file: its own words when it could not build the program (TS5058, a missing project; TS5023, an unknown flag). */
+const PROGRAM_ERROR = /^(?<line>error TS\d+: .*)$/mu;
 
 /**
- * What a check expects of a tsc run: clean, or failing with a diagnostic it names; a failing run
- * that names none (a tsc that could not run) is refused with its words.
+ * What a check expects of a tsc run: clean, or failing with a diagnostic on a file; a run that gives
+ * an error on no file (a tsc that could not build its program) or fails naming no diagnostic is
+ * refused with its words, so its own failure is never read as a finding.
  */
 const TSC_RUN: Expected<Finished> = {
   read: (done) => {
+    const program = PROGRAM_ERROR.exec(done.stdout)?.groups?.['line'];
+    if (program !== undefined) {
+      throw new Error(`tsc could not build its program: ${program}`);
+    }
     if (done.status === EXIT_FINDINGS && !DIAGNOSTIC.test(done.stdout)) {
-      throw new Error('tsc failed and names no diagnostic');
+      throw new Error('tsc failed and names no diagnostic on a file');
     }
     return done;
   },

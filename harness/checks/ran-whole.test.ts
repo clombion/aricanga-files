@@ -107,14 +107,22 @@ describe("the planted oxlint and tsc runs' readings", () => {
     ]);
   });
 
-  test('refuses a tsc run that failed naming no diagnostic, and reads one naming an error on no file', async ({ expect }) => {
+  test('refuses a tsc run that failed naming no diagnostic on a file, or could not build its program', async ({ expect }) => {
     expect.hasAssertions();
     const refused = await Promise.all([
       refusal(TSC_RUN, EXIT_FINDINGS, 'the planted tool could not run'),
       refusal(TSC_RUN, EXIT_FINDINGS, "error TS5058: The specified path does not exist: 'x'."),
+      refusal(TSC_RUN, EXIT_FINDINGS, "error TS5023: Unknown compiler option '--planted-flag'."),
+      refusal(TSC_RUN, EXIT_FINDINGS, "a.ts(1,7): error TS2322: Type 'string'.\nerror TS5023: Unknown compiler option '--planted-flag'."),
       refusal(TSC_RUN, EXIT_FINDINGS, "a.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'."),
     ]);
-    expect(refused).toStrictEqual(['Error: tsc failed and names no diagnostic', 'read', 'read']);
+    expect(refused).toStrictEqual([
+      'Error: tsc failed and names no diagnostic on a file',
+      "Error: tsc could not build its program: error TS5058: The specified path does not exist: 'x'.",
+      "Error: tsc could not build its program: error TS5023: Unknown compiler option '--planted-flag'.",
+      "Error: tsc could not build its program: error TS5023: Unknown compiler option '--planted-flag'.",
+      'read',
+    ]);
   });
 });
 
