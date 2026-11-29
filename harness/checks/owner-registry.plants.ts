@@ -24,6 +24,11 @@ const FORMS: readonly (readonly [RuleName, string])[] = [
   ['process-start', "import { spawn as go } from 'node:child_process';\ngo('x');\n"],
   ['process-start', "import * as cp from 'child_process';\ncp.execSync('x');\n"],
   ['process-start', "import * as cp from 'node:child_process';\nconst { fork } = cp;\nfork('x');\n"],
+  ['process-start', "const cp = require('node:child_process');\ncp.spawn('x');\n"],
+  [
+    'process-start',
+    "import { createRequire } from 'node:module';\nconst load = createRequire(import.meta.url);\nload('node:child_process');\n",
+  ],
   ['clock', 'Date.now();\n'],
   ['clock', 'const D = Date;\nD.now();\n'],
   ['clock', 'const { now } = performance;\nnow();\n'],

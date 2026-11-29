@@ -180,14 +180,19 @@ const SHAPES: Vocabulary<RuleShapes> = new Vocabulary<RuleShapes>({
     why: 'data reaches the kernel through the Fetch effect; one module of a host makes the request',
   },
   'process-start': {
-    names: ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'].map((call) => `child_process.${call}`),
+    names: [
+      ...['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'].map((call) => `child_process.${call}`),
+      // A CommonJS load reaches child_process typed `any`, past the names above.
+      'require',
+      'Module.createRequire',
+    ],
     policies: {
       harness: { kind: 'owned', owner: `${HARNESS_LIB}process.ts` },
       kernel: NOBODY,
       product: NOBODY,
       'test-infrastructure': NOBODY,
     },
-    why: 'every child process is bounded and its outcome is one of three',
+    why: "every child process is bounded and its outcome is one of three; a CommonJS load (require, createRequire) would reach child_process typed any, so it is the owner's too",
   },
   random: {
     names: [
