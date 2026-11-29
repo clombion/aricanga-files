@@ -5,7 +5,9 @@
  * forwards), a locked binary with its arguments, `node <script>`, `pnpm install …`, or (until the
  * POC is deleted) `bash <POC script>`. Any other command is refused: a wrapped tool (`pnpm exec`,
  * `npx`, an environment prefix, `env`, `sh -c`, a `.bin` path, `node` of an installed package's
- * entry), a command substitution, a subshell or a background job.
+ * entry), a command substitution, a subshell, a background job or an escape outside quotes. What is
+ * outside quotes is read by one left-to-right scan of a command's pieces, so a quote inside another
+ * quote's string is that string's text.
  */
 
 import { Accepted, Vocabulary } from '#lint-rules/exemptions.ts';
@@ -56,15 +58,22 @@ const QUOTE_LENGTH = 1;
 /** An escape inside a double-quoted string. */
 const ESCAPE = /\\(?<char>.)/gu;
 
-/** A single-quoted string, which the shell reads as written; and a double-quoted one. */
-const SINGLE = /'[^']*'?/gu;
-const DOUBLE = /"(?:\\.|[^"\\])*"?/gu;
+/** A piece's first character when it is a single-quoted string, which the shell reads as written; and a double-quoted one. */
+const SINGLE_QUOTE = "'";
+const DOUBLE_QUOTE = '"';
 
-/** What the grammar does not read, each with its pattern and the quotes outside which it is read. */
+/** What stands for a quoted piece in a command's text outside quotes: no character a pattern reads. */
+const QUOTED_PIECE = ' ';
+
+/**
+ * What the grammar does not read, each with its pattern and the text it is read in: outside any quotes, or outside
+ * single quotes (a double-quoted piece as written, where the shell still substitutes).
+ */
 const UNREAD = new Vocabulary({
   'a background job': { outside: 'any', pattern: String.raw`(?<!>)&(?!>)` },
   'a command substitution': { outside: 'single', pattern: String.raw`\$\(|\x60` },
   'a subshell': { outside: 'any', pattern: '[()]' },
+  'an escape outside quotes': { outside: 'any', pattern: String.raw`\\` },
 } as const);
 
 /** A word the shell reads as written, so a forwarded argument needs no quotes. */
@@ -104,15 +113,33 @@ function commandsOf(script: string): readonly string[] {
 }
 
 /**
- * What a command holds that the grammar does not read: a command substitution outside single quotes,
- * a subshell or a background job (an `&` outside a redirection) outside any quotes.
+ * A command's text outside quotes, read by one left-to-right scan of its pieces (`PIECES`), so a quote
+ * inside another quote's string is that string's text: outside any quotes, each quoted piece a space;
+ * outside single quotes, a double-quoted piece kept as written.
+ *
+ * @param {string} command - The command.
+ * @returns {{ any: string; single: string }} Its text outside any quotes, and outside single quotes.
+ */
+function outsideOf(command: string): { any: string; single: string } {
+  let any = '';
+  let single = '';
+  for (const [piece] of command.matchAll(PIECES)) {
+    const quote = piece.charAt(FIRST);
+    any += quote === SINGLE_QUOTE || quote === DOUBLE_QUOTE ? QUOTED_PIECE : piece;
+    single += quote === SINGLE_QUOTE ? QUOTED_PIECE : piece;
+  }
+  return { any, single };
+}
+
+/**
+ * What a command holds that the grammar does not read: a command substitution outside single quotes;
+ * a subshell, a background job (an `&` outside a redirection) or an escape outside any quotes.
  *
  * @param {string} command - The command.
  * @returns {string | undefined} What it is, or undefined when the grammar reads it all.
  */
 function unreadIn(command: string): string | undefined {
-  const single = command.replaceAll(SINGLE, '');
-  const outside = { any: single.replaceAll(DOUBLE, ''), single };
+  const outside = outsideOf(command);
   return UNREAD.words.find((what) => new RegExp(UNREAD.of(what).pattern, 'u').test(outside[UNREAD.of(what).outside]));
 }
 

@@ -2,7 +2,8 @@
  * The task grammar reads every command of a task's or a hook's script as one of its five forms, split
  * on `&&`, `||`, `;` and `|` outside quotes, and refuses every other command: a wrapped or unlocked
  * tool, an installed package's entry run by `node`, a script `bash` runs outside the POC, a
- * substitution, a subshell, a background job, and a `pnpm run` of a task the manifest lacks.
+ * substitution (a quote inside another quote's string read as its text), a subshell, a background
+ * job, an escape outside quotes, and a `pnpm run` of a task the manifest lacks.
  */
 
 import { commandsOf, readScript, taskOf } from '#lib/task-grammar.ts';
@@ -59,6 +60,9 @@ describe('the task grammar', () => {
     ['oxlint; rm -rf x', 'runs no form'],
     ['oxlint $(cat files)', 'a command substitution'],
     ['oxlint "`cat files`"', 'a command substitution'],
+    [`oxlint "a'$(cat files)'"`, 'a command substitution'],
+    ['oxlint "a\'`cat files`\'"', 'a command substitution'],
+    [String.raw`oxlint \'$(cat files)`, 'an escape outside quotes'],
     ['(oxlint)', 'a subshell'],
     ['oxlint &', 'a background job'],
     ['pnpm run absent', 'runs no task named absent'],
