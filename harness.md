@@ -9,7 +9,7 @@ records, for every check below, whether this project implements it.
 `pnpm run check` is the gate and writes no file; `pnpm run fix` applies the fixers and writes the
 generated blocks of the docs. Every task and hook command is a form of the task grammar
 (`harness/lib/task-grammar.ts`): `pnpm run <task>`, a locked binary, `node <script>`,
-`pnpm install …` or, until the POC is deleted, `bash <POC script>`, joined by `&&`, `||`, `;` or
+`pnpm install` with flags alone or, until the POC is deleted, `bash <POC script>`, joined by `&&`, `||`, `;` or
 `|` and on one line (a line break is refused); a hook runs a tool through a task (`pnpm run commitlint`). A computed-config tool names its
 configuration module (`-c`, `--config`). `pnpm run fix` writes this table from `package.json`.
 

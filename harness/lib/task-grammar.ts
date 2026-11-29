@@ -2,8 +2,9 @@
  * The task grammar: the one reading of a task's or a hook's command. A script is split into its
  * commands on the shell's list and pipe operators (`&&`, `||`, `;`, `|`) outside quotes, and each
  * command is one of five forms, read from its words: `pnpm run <task>` (with any arguments it
- * forwards), a locked binary with its arguments, `node <script>`, `pnpm install …`, or (until the
- * POC is deleted) `bash <POC script>`. Any other command is refused: a wrapped tool (`pnpm exec`,
+ * forwards), a locked binary with its arguments, `node <script>`, `pnpm install` with flags alone
+ * (no package, no global install), or (until the POC is deleted) `bash <POC script>`, its path in the
+ * POC with no `..` segment. Any other command is refused: a wrapped tool (`pnpm exec`,
  * `npx`, an environment prefix, `env`, `sh -c`, a `.bin` path, `node` of an installed package's
  * entry), a command substitution, a line break (a newline, which the shell reads as `;`, or a
  * carriage return), a subshell, a background job or an escape outside quotes. What is outside quotes
@@ -82,7 +83,13 @@ const UNREAD = new Vocabulary({
 const PLAIN = /^[\w./{}=@:,+-]+$/u;
 
 /** The forms, for a refusal's remedy. */
-const FORMS_TEXT = '`pnpm run <task>`, a locked binary, `node <script>`, `pnpm install …` or `bash <POC script>`';
+const FORMS_TEXT = '`pnpm run <task>`, a locked binary, `node <script>`, `pnpm install` with flags or `bash <POC script>`';
+
+/** A path segment that climbs to its parent: a POC script's path holds none. */
+const CLIMB = '..';
+
+/** The flags of a global install. */
+const GLOBAL = new Accepted(['-g', '--global']);
 
 /** An installed package's directory in a script's path. */
 const INSTALLED = /(?:^|\/)node_modules\//u;
@@ -224,7 +231,9 @@ function scriptRun(command: string, words: readonly string[], forms: Forms): Rea
       ? { command, kind: 'refused', reason: "a wrapped tool: node runs an installed package's entry; run its locked binary" }
       : { args, kind: 'node', script };
   }
-  return forms.poc(script) ? { args, kind: 'poc', script } : { command, kind: 'refused', reason: 'bash runs a script outside the POC' };
+  return forms.poc(script) && !script.split('/').includes(CLIMB)
+    ? { args, kind: 'poc', script }
+    : { command, kind: 'refused', reason: 'bash runs a script outside the POC' };
 }
 
 /**
@@ -242,7 +251,10 @@ function runOfWords(command: string, words: readonly string[], forms: Forms): Re
     return { args: words.slice(TASK_WORDS), kind: 'task', task };
   }
   if (first === 'pnpm' && second === 'install') {
-    return { args: words.slice(INSTALL_WORDS), kind: 'install' };
+    const args = words.slice(INSTALL_WORDS);
+    return args.every((arg) => arg.startsWith('-') && !GLOBAL.has(arg))
+      ? { args, kind: 'install' }
+      : { command, kind: 'refused', reason: 'pnpm install installs a package: it takes flags alone, never a package or --global' };
   }
   if (first === 'node' || first === 'bash') {
     return scriptRun(command, words, forms);
