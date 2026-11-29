@@ -15,11 +15,11 @@ import { Accepted, Exemptions } from '#lint-rules/exemptions.ts';
 import { FLOOR, ListingError, listing, tracked } from '#lib/source-files.ts';
 import { coverageReached, testsOutsideCoverage } from './gate-config.ts';
 import { describe, test } from 'vitest';
-import { heldByProject, knipFiles, knipWorkspace, oxfmtFiles, oxlintFiles, projectMembers } from './scan-sets.sets.ts';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { heldByProject, knipFiles, knipWorkspace, oxlintFiles, projectMembers } from './scan-sets.sets.ts';
 import { population, typescriptFiles } from '#lib/scope.ts';
 import type { Population } from '#lib/scope.ts';
 import { Project } from '#lib/tools.ts';
+import { oxfmtFiles } from './scan-sets.oxfmt.ts';
 import { plantedPopulation } from '#lib/planted-population.ts';
 import { tmpdir } from 'node:os';
 
@@ -163,11 +163,11 @@ describe('the listing', () => {
 
   test('refuses a folder git cannot list', async ({ expect }) => {
     expect.hasAssertions();
-    const folder = await mkdtemp(`${tmpdir()}/unlisted-`);
+    const project = await Project.create({ linkModules: false });
     try {
-      await expect(tracked(folder)).rejects.toThrow(ListingError);
+      await expect(tracked(project.root)).rejects.toThrow(ListingError);
     } finally {
-      await rm(folder, { force: true, recursive: true });
+      await project.remove();
     }
   });
 

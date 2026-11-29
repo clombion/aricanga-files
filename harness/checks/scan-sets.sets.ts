@@ -1,29 +1,17 @@
 /** The scan sets of the `scan-sets` check: the files each tool reaches, read from the tool where it reports them, and knip's from its loaded configuration's globs (knip reports no project list; 1b plan D15). */
 
 import type { Dir, MemberDir } from '#lib/package-dirs.ts';
-import { Project, clean, findings, tool } from '#lib/tools.ts';
 import { REPO_ROOT, relative } from '#lib/paths.ts';
+import { clean, tool } from '#lib/tools.ts';
 import { dirOfImporter, nearestOf } from '#lib/package-dirs.ts';
-import { textsOf, tracked } from '#lib/source-files.ts';
 import { ConfigError } from '#lib/config.ts';
 import type { Population } from '#lib/scope.ts';
 import { knipConfig } from '#lib/config-modules.ts';
+import { lines } from './scan-sets.oxfmt.ts';
 import { lintedFiles } from '#lib/lint-rules.ts';
 import { matches } from '#lint-rules/globs.ts';
 import { population } from '#lib/scope.ts';
 import { projects } from '#lib/projects.ts';
-
-const UNFORMATTED = '\nconst   plantedUnformatted   =   1  ;\n';
-
-/**
- * The lines of a tool's output that name something.
- *
- * @param {string} stdout - The tool's output.
- * @returns {readonly string[]} Its non-empty lines.
- */
-function lines(stdout: string): readonly string[] {
-  return stdout.split('\n').filter((line) => line !== '');
-}
 
 /** What the scan expects of `tsc --listFilesOnly`: it exits clean, each line a path it reads, read relative to the root. */
 const LISTED = clean((done) => lines(done.stdout).map((path) => relative(path)));
@@ -36,37 +24,6 @@ const LISTED = clean((done) => lines(done.stdout).map((path) => relative(path)))
 async function oxlintFiles(): Promise<ReadonlySet<string>> {
   const listed = await lintedFiles(REPO_ROOT);
   return new Set(listed);
-}
-
-/**
- * The files oxfmt formats: every held file planted unformatted in a copy of the checkout's config.
- *
- * @param {readonly string[]} files - The held files.
- * @returns {Promise<ReadonlySet<string>>} The files oxfmt would change.
- */
-async function oxfmtFiles(files: readonly string[]): Promise<ReadonlySet<string>> {
-  const listed = await tracked();
-  const ignores = ['.gitignore', '.prettierignore', '.oxfmtrc.json'].filter((path) => listed.includes(path));
-  const project = await Project.create({ copies: ignores });
-  try {
-    const texts = await textsOf(files);
-    await project.writeAll(texts.map(([path, text]: readonly [string, string]) => [path, text + UNFORMATTED] as const));
-    const planted = new Set(files);
-    const listing = await project.tool(
-      findings((done) => {
-        const different = lines(done.stdout);
-        if (different.some((path) => !planted.has(path))) {
-          throw new Error(`oxfmt listed what it was not given: ${different.filter((path) => !planted.has(path)).join(', ')}`);
-        }
-        return different;
-      }),
-      'oxfmt',
-      '--list-different',
-    );
-    return new Set(listing);
-  } finally {
-    await project.remove();
-  }
 }
 
 /** A knip glob's production mark, which does not change what it matches. */
@@ -170,4 +127,4 @@ async function projectMembers(): Promise<ReadonlyMap<string, ReadonlySet<string>
   return new Map(members);
 }
 
-export { heldByProject, knipFiles, knipWorkspace, oxfmtFiles, oxlintFiles, projectMembers };
+export { heldByProject, knipFiles, knipWorkspace, oxlintFiles, projectMembers };
