@@ -53,7 +53,7 @@ describe('the task grammar', () => {
     ['env CI=1 oxlint', 'runs no form'],
     ['cross-env CI=1 oxlint', 'runs no form'],
     ["sh -c 'oxlint'", 'runs no form'],
-    ['node_modules/.bin/oxlint', 'runs no form'],
+    ['node_modules/.bin/oxlint --quiet', 'runs no form'],
     ['node node_modules/oxlint/bin/oxlint', "an installed package's entry"],
     ['bash scripts/lint.sh', 'outside the POC'],
     ['oxlint; rm -rf x', 'runs no form'],

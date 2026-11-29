@@ -1,12 +1,15 @@
 /**
  * A tool run that does not finish is refused, naming the command and how it ended; a run that keeps
  * how it ended does so for each command of several at once, each in an environment untied from this
- * run, as every run through tools.ts is.
+ * run, as every run through tools.ts is; and no module of the harness's code but tools.ts runs a
+ * locked binary itself (`spawns.scan.ts`).
  */
 
 import { ToolError, finished, outcomesOf } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
+import { repoSpawns, spawnsIn } from './spawns.scan.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
+import { isEmpty } from '#lib/lists.ts';
 
 describe('a tool run', () => {
   test('that does not start is refused, naming the command', async ({ expect }) => {
@@ -22,6 +25,9 @@ describe('a tool run', () => {
   });
 });
 
+/** The planted spawn scan's locked binaries. */
+const BINS: ReadonlySet<string> = new Set(['jscpd', 'knip', 'oxlint', 'tsc', 'vitest']);
+
 /** A command that prints the variable a Vitest worker sets, or that it is absent. */
 const PRINTS_VITEST = [process.execPath, '-e', "process.stdout.write(process.env['VITEST'] ?? 'absent')"];
 
@@ -32,6 +38,43 @@ describe('runs keeping how each ended', () => {
     expect(ended).toMatchObject([
       { kind: 'finished', status: 0, stdout: 'absent' },
       { argv: ['planted-tool-that-does-not-exist'], kind: 'not-started' },
+    ]);
+  });
+});
+
+/** The planted modules of the spawn scan: what each holds, and whether the scan refuses it. */
+const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
+  ['a .bin path joined by hand', "export const argv = [fromRoot('node_modules', '.bin', 'oxlint')];\n", true],
+  ['a .bin path written whole', "export const argv = ['node_modules/.bin/knip', '--help'];\n", true],
+  ["a locked binary by name to process.ts' run", "import { run } from './process.ts';\nawait run(['oxlint', '--help'], OPTIONS);\n", true],
+  ['a locked binary by name to finished', "await finished(['tsc', '--noEmit'], { cwd: '.' });\n", true],
+  ['a locked binary by a path of its own to finished', "await finished(['/opt/tools/tsc', '--noEmit'], { cwd: '.' });\n", true],
+  ["a locked binary by name to a project's run", "await project.run('vitest', 'run');\n", true],
+  ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
+  ["commands handed to process.ts' run, unread", "import { run as start } from './process.ts';\nawait start(argv, OPTIONS);\n", true],
+  ['a resolved binary through tools.ts', "await finished([bin('oxlint'), '--help'], { cwd: '.' });\n", false],
+  ["a tool through a project's tool", "await project.tool('oxlint', '--help');\n", false],
+  ['a command that is no locked binary, raw', "import { run } from './process.ts';\nawait run(['git', 'status'], OPTIONS);\n", false],
+  ['no command at all', "import { run } from './process.ts';\nawait run([], OPTIONS);\n", false],
+];
+
+describe('the spawn check', () => {
+  test('finds no module but tools.ts running a locked binary itself', async ({ expect }) => {
+    expect.hasAssertions();
+    await expect(repoSpawns()).resolves.toStrictEqual([]);
+  });
+
+  test.for(PLANTED_SPAWNS)('sees %s, keyed on the locked binaries', ([, text, refused], { expect }) => {
+    expect.hasAssertions();
+    expect(isEmpty(spawnsIn('harness/lib/planted.ts', text, BINS))).toBe(!refused);
+  });
+
+  test('lets tools.ts spawn, and names each site by its line', ({ expect }) => {
+    expect.hasAssertions();
+    const text = "export const argv = ['node_modules/.bin/knip'];\n";
+    expect([spawnsIn('harness/lib/tools.ts', text, BINS), spawnsIn('harness/lib/planted.ts', `\n${text}`, BINS)]).toStrictEqual([
+      [],
+      ['harness/lib/planted.ts:2: writes a .bin path by hand: run the tool through tools.ts'],
     ]);
   });
 });
