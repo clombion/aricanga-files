@@ -46,8 +46,8 @@ describe("tsc's errors", () => {
     expect.hasAssertions();
     const stdout = "a.ts(1,2): error TS2322: Type 'string'.\nerror TS5058: The specified path does not exist.\n";
     expect(compileErrorsOf(EXIT_FINDINGS, stdout, '')).toStrictEqual([
-      { code: 'TS2322', file: 'a.ts' },
-      { code: 'TS5058', file: '' },
+      { code: 'TS2322', file: 'a.ts', text: "a.ts(1,2): error TS2322: Type 'string'." },
+      { code: 'TS5058', file: '', text: 'error TS5058: The specified path does not exist.' },
     ]);
     expect(compileErrorsOf(EXIT_CLEAN, '', '')).toStrictEqual([]);
   });

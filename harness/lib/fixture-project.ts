@@ -22,13 +22,15 @@ import path from 'node:path';
 interface CompileError {
   readonly file: string;
   readonly code: string;
+  /** The error's line as tsc wrote it: its own words, which a problem made of it shows. */
+  readonly text: string;
 }
 
 /** Where the planted project finds Solid's types: the characterisation package's install, which holds `@solidjs/web` too. */
 const SOLID_HOME = fromRoot('packages', 'characterisation', 'node_modules');
 
 /** One error line of `tsc --pretty false`: the file and its position, absent for an error on no file, then the code. */
-const TSC_ERROR = /^(?:(?<file>[^\s(]+)\(\d+,\d+\): )?error (?<code>TS\d+):/gmu;
+const TSC_ERROR = /^(?<text>(?:(?<file>[^\s(]+)\(\d+,\d+\): )?error (?<code>TS\d+):.*)$/gmu;
 
 /**
  * The `.` export a manifest's `exports` field names: the field itself when it is a path, else its `.` entry when that is one.
@@ -97,6 +99,7 @@ function compileErrorsOf(status: number, stdout: string, stderr: string): readon
     errors.push({
       code: stringOf(fields['code'], "a tsc error's code"),
       file: fields['file'] === undefined ? '' : stringOf(fields['file'], "a tsc error's file"),
+      text: stringOf(fields['text'], "a tsc error's line"),
     });
   }
   if (!succeeded({ status }) && isEmpty(errors)) {

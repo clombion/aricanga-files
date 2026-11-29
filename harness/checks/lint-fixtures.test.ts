@@ -62,17 +62,20 @@ describe('the compile of a run', () => {
 
   test('refuses an error in no fixture, naming its file', ({ expect }) => {
     expect.hasAssertions();
-    expect(compileProblems([STALE], [{ code: 'TS2307', file: 'packages/foundation/src/index.ts' }])).toStrictEqual([
+    const outside = "packages/foundation/src/index.ts(1,1): error TS2307: Cannot find module 'x'.";
+    expect(compileProblems([STALE], [{ code: 'TS2307', file: 'packages/foundation/src/index.ts', text: outside }])).toStrictEqual([
       'planted/clean-stale.fixture: compiles to none, declares TS2322',
-      'packages/foundation/src/index.ts: TS2307, in no fixture',
+      `packages/foundation/src/index.ts: TS2307, in no fixture (${outside})`,
     ]);
   });
 
-  test('reads an error tsc reports on no file, as one in no fixture', async ({ expect }) => {
+  test("reads an error tsc reports on no file, as one in no fixture, in tsc's own words", async ({ expect }) => {
     expect.hasAssertions();
     const project = await Project.create({ linkModules: false });
     try {
-      await expect(compilePlanted(project)).resolves.toStrictEqual([{ code: 'TS5058', file: '' }]);
+      await expect(compilePlanted(project)).resolves.toStrictEqual([
+        { code: 'TS5058', file: '', text: `error TS5058: The specified path does not exist: '${project.root}/tsconfig.json'.` },
+      ]);
     } finally {
       await project.remove();
     }

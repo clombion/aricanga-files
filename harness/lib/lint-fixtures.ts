@@ -146,7 +146,7 @@ function codesIn(compiled: readonly CompileError[], file: string): string {
 
 /**
  * Each fixture whose compiler errors are not exactly the codes it declares, as `<fixture>: compiles to <codes>, declares
- * <codes>` (`none` for no code), and each compiler error in no fixture's file, as `<file>: <code>, in no fixture`.
+ * <codes>` (`none` for no code), and each compiler error in no fixture's file, as `<file>: <code>, in no fixture (<tsc's line>)`.
  *
  * @param {readonly Fixture[]} planted - The fixtures of the run.
  * @param {readonly CompileError[]} compiled - The run's compiler errors.
@@ -160,7 +160,7 @@ function compileProblems(planted: readonly Fixture[], compiled: readonly Compile
   });
   const outside = compiled
     .filter((error) => !planted.some((fixture) => fixture.path === error.file))
-    .map((error) => `${error.file}: ${error.code}, in no fixture`);
+    .map((error) => `${error.file}: ${error.code}, in no fixture (${error.text})`);
   return [...unheld, ...outside];
 }
 
