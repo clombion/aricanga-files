@@ -9,6 +9,7 @@ import { EXIT_FAILURE, EXIT_SUCCESS } from '#lib/output.ts';
 import { Project, SUCCEEDS } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
 import { refused, revisions, subjectsOf, updates } from '#lib/pushed.ts';
+import type { Expected } from '#lib/ran-whole.ts';
 import type { Finished } from '#lib/process.ts';
 import { fromRoot } from '#lib/paths.ts';
 import { inSequence } from '#lib/lists.ts';
@@ -42,6 +43,23 @@ describe('the pushed-subjects rule', () => {
     expect(parsed.map((update) => revisions(update))).toStrictEqual([['bbb..aaa'], ['ddd', '--not', '--remotes']]);
   });
 });
+
+/** How the pre-push script begins its refusal of a push. */
+const REFUSAL = 'fold these commits before pushing:\n';
+
+/**
+ * What the test expects of a run of the pre-push script: it passes saying nothing, or refuses in its
+ * own words; a run that fails without them (a script that crashed) is refused with its words.
+ */
+const PUSH_CHECKED: Expected<number> = {
+  read: (done) => {
+    if ((done.status === EXIT_FAILURE) !== done.stderr.startsWith(REFUSAL) || (done.status === EXIT_SUCCESS && done.stderr !== '')) {
+      throw new Error('the pre-push script did not end in its own words');
+    }
+    return done.status;
+  },
+  statuses: [EXIT_SUCCESS, EXIT_FAILURE],
+};
 
 /**
  * Commit a base and then `subjects` in a fresh repository.
@@ -77,7 +95,7 @@ async function pushOf(subjects: readonly string[]): Promise<number> {
   try {
     const [base, head] = await commitRange(project, subjects);
     const status = await project.runWithInput(
-      { read: (done) => done.status, statuses: [EXIT_SUCCESS, EXIT_FAILURE] },
+      PUSH_CHECKED,
       `refs/heads/main ${head} refs/heads/main ${base}\n`,
       'node',
       fromRoot('harness/scripts/check-pushed.ts'),
@@ -110,6 +128,18 @@ describe('the pre-push script', () => {
   test('passes a range of ordinary commits', async ({ expect }) => {
     expect.hasAssertions();
     await expect(pushOf(['feat: one', 'fix: fixup! handling'])).resolves.toBe(EXIT_SUCCESS);
+  });
+
+  test('is read whole: a run that ends in other words than its own, a crash, is refused with them', async ({ expect }) => {
+    expect.hasAssertions();
+    const project = await Project.create({ linkModules: false });
+    try {
+      await expect(project.runWithInput(PUSH_CHECKED, '', process.execPath, '-e', "throw new Error('planted crash')")).rejects.toThrow(
+        /did not end in its own words[\s\S]*planted crash/u,
+      );
+    } finally {
+      await project.remove();
+    }
   });
 });
 
