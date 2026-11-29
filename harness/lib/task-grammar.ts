@@ -46,8 +46,12 @@ const OPERATORS = new Accepted(['&&', '||', ';', '|']);
 /** A word of a command: quoted strings and other text, up to unquoted whitespace. */
 const WORD = /(?:'[^']*'?|"(?:\\.|[^"\\])*"?|[^\s'"])+/gu;
 
-/** A quoted part of a word, its quotes removed. */
-const QUOTED = /'(?<single>[^']*)'?|"(?<double>(?:\\.|[^"\\])*)"?/gu;
+/** A quoted part of a word: a single-quoted or a double-quoted string, closed or not. */
+const QUOTED = /'[^']*'?|"(?:\\.|[^"\\])*"?/gu;
+
+/** A quoted part's first character, its quote; and the length of a quote. */
+const FIRST = 0;
+const QUOTE_LENGTH = 1;
 
 /** An escape inside a double-quoted string. */
 const ESCAPE = /\\(?<char>.)/gu;
@@ -85,15 +89,18 @@ const TOOL_WORDS = 1;
  * @returns {readonly string[]} Its commands, in order.
  */
 function commandsOf(script: string): readonly string[] {
-  const commands = [''];
+  const commands: string[] = [];
+  let command = '';
   for (const [piece] of script.matchAll(PIECES)) {
     if (OPERATORS.has(piece)) {
-      commands.push('');
+      commands.push(command.trim());
+      command = '';
     } else {
-      commands.push(`${commands.pop() ?? ''}${piece}`);
+      command += piece;
     }
   }
-  return commands.map((command) => command.trim());
+  commands.push(command.trim());
+  return commands;
 }
 
 /**
@@ -116,8 +123,9 @@ function unreadIn(command: string): string | undefined {
  * @returns {string} Its text.
  */
 function unquoted(part: string): string {
-  const groups = new RegExp(QUOTED.source, 'u').exec(part)?.groups ?? {};
-  return groups['single'] ?? (groups['double'] ?? '').replaceAll(ESCAPE, '$<char>');
+  const quote = part.charAt(FIRST);
+  const inner = part.slice(QUOTE_LENGTH, part.length > QUOTE_LENGTH && part.endsWith(quote) ? -QUOTE_LENGTH : undefined);
+  return quote === "'" ? inner : inner.replaceAll(ESCAPE, '$<char>');
 }
 
 /**

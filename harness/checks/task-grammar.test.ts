@@ -5,7 +5,7 @@
  * substitution, a subshell, a background job, and a `pnpm run` of a task the manifest lacks.
  */
 
-import { commandsOf, readScript } from '#lib/task-grammar.ts';
+import { commandsOf, readScript, taskOf } from '#lib/task-grammar.ts';
 import { describe, test } from 'vitest';
 import { grammarProblems, lockedBinaries, sourcesOf } from '#lib/repo-tasks.ts';
 import type { Forms } from '#lib/task-grammar.ts';
@@ -62,6 +62,9 @@ describe('the task grammar', () => {
     ['(oxlint)', 'a subshell'],
     ['oxlint &', 'a background job'],
     ['pnpm run absent', 'runs no task named absent'],
+    ['oxlint &&', 'runs no form'],
+    ['node -e "x"', 'node runs no script'],
+    ['bash', 'bash runs no script'],
   ] as const)('refuses %s', ([script, reason], { expect }) => {
     expect.hasAssertions();
     expect(problemsOf(script)).toStrictEqual([expect.stringContaining(reason)]);
@@ -75,6 +78,14 @@ describe('the task grammar, read by its parts', () => {
     expect(readScript(`oxlint "**/*.css" --x='a b'`, FORMS)).toStrictEqual([
       { args: ['**/*.css', '--x=a b'], kind: 'tool', tool: 'oxlint' },
     ]);
+    expect(readScript(String.raw`oxlint "a\"b" 'c`, FORMS)).toStrictEqual([{ args: ['a"b', 'c'], kind: 'tool', tool: 'oxlint' }]);
+  });
+
+  test('reads the task a command runs by its pnpm run form alone', ({ expect }) => {
+    expect.hasAssertions();
+    expect(
+      ['pnpm run lint --x', 'pnpm run $(echo lint)', 'pnpm exec lint', 'pnpm run --x'].map((command) => taskOf(command)),
+    ).toStrictEqual(['lint', undefined, undefined, undefined]);
   });
 
   test("reads the locked binaries from the root manifest's dependencies and their installed bin fields", async ({ expect }) => {

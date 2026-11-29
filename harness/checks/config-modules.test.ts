@@ -80,6 +80,7 @@ describe('the naming check', () => {
     expect(
       plantedUnnamed({
         bare: 'oxlint && knip && vitest run',
+        dangling: 'oxlint -c',
         old: `oxlint -c ${ROOT_CONFIG_MODULES.oxlint}.old`,
         other: 'vitest run --config other.config.ts',
         second: `knip --config ${ROOT_CONFIG_MODULES.knip} -c other.config.ts`,
@@ -88,6 +89,7 @@ describe('the naming check', () => {
       'bare: oxlint',
       'bare: knip',
       'bare: vitest run',
+      'dangling: oxlint -c',
       `old: oxlint -c ${ROOT_CONFIG_MODULES.oxlint}.old`,
       'other: vitest run --config other.config.ts',
       `second: knip --config ${ROOT_CONFIG_MODULES.knip} -c other.config.ts`,
@@ -102,6 +104,7 @@ describe('the naming check, on forwarded arguments', () => {
     expect.hasAssertions();
     expect(
       plantedUnnamed({
+        absent: 'pnpm run nothing -c other.config.ts',
         lint: `oxlint -c ${ROOT_CONFIG_MODULES.oxlint}`,
         operator: "pnpm run lint '&&' knip",
         plain: 'pnpm run lint --quiet',

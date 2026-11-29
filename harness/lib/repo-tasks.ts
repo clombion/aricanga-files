@@ -42,6 +42,9 @@ interface Unnamed {
 /** The computed-config tools, by binary: the module each must name. */
 const CONFIG_MODULES: ReadonlyMap<string, string> = new Map(Object.entries(ROOT_CONFIG_MODULES));
 
+/** The root manifest's fields that list its direct dependencies. */
+const DEPENDENCY_GROUPS = new Accepted(['dependencies', 'devDependencies']);
+
 /** The flags a computed-config tool reads its configuration file from. */
 const CONFIG_FLAGS = new Accepted(['-c', '--config']);
 
@@ -50,9 +53,6 @@ const NONE = 0;
 
 /** The word after a flag: its value; and past a flag's `=`. */
 const VALUE = 1;
-
-/** A scoped name's last part: the binary a string `bin` names. */
-const LAST = -1;
 
 /**
  * The tasks of the repository's root `package.json`.
@@ -75,7 +75,7 @@ function binariesOf(name: string, bin: unknown): readonly string[] {
   if (bin === undefined) {
     return [];
   }
-  return typeof bin === 'string' ? [name.split('/').at(LAST) ?? name] : Object.keys(object(bin, `${name}'s bin`));
+  return typeof bin === 'string' ? [name.replace(/^.*\//u, '')] : Object.keys(object(bin, `${name}'s bin`));
 }
 
 /**
@@ -86,9 +86,9 @@ function binariesOf(name: string, bin: unknown): readonly string[] {
  */
 async function lockedBinaries(): Promise<ReadonlySet<string>> {
   const held = await population();
-  const named = ['dependencies', 'devDependencies'].flatMap((group) =>
-    Object.hasOwn(held.rootManifest, group) ? Object.keys(object(held.rootManifest[group], group)) : [],
-  );
+  const named = Object.entries(held.rootManifest)
+    .filter(([field]: readonly [string, unknown]) => DEPENDENCY_GROUPS.has(field))
+    .flatMap(([field, group]: readonly [string, unknown]) => Object.keys(object(group, field)));
   const found = await Promise.all(
     named.map(async (name) => {
       const manifest = object(parsed(await textOf(`node_modules/${name}/package.json`), `${name}'s manifest`), name);
