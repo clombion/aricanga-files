@@ -14,6 +14,7 @@ import { composed, readScript } from './task-grammar.ts';
 import { object, parsed, repoHooks, tasks } from './config.ts';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import { ROOT_CONFIG_MODULES } from './config-modules.ts';
+import { packageName } from './workspace.ts';
 import { present } from './present.ts';
 import { textOf } from './source-files.ts';
 
@@ -65,17 +66,20 @@ async function repoTasks(): Promise<ReadonlyMap<string, Task>> {
 }
 
 /**
- * The binaries an installed manifest's `bin` field names: its own name's last part for a string, else its keys.
+ * The binaries an installed manifest's `bin` field names, as pnpm links them: for a string, the last
+ * part of the package's own name (an aliased dependency's key is not its name), else the field's keys.
  *
- * @param {string} name - The package's name.
- * @param {unknown} bin - Its `bin` field.
+ * @param {string} key - The dependency's key in the root manifest, the package's name when its manifest names none.
+ * @param {Readonly<Record<string, unknown>>} manifest - Its installed manifest.
  * @returns {readonly string[]} The binaries.
  */
-function binariesOf(name: string, bin: unknown): readonly string[] {
+function binariesOf(key: string, manifest: Readonly<Record<string, unknown>>): readonly string[] {
+  const { bin } = manifest;
+  const own = packageName(manifest['name'], `node_modules/${key}/package.json`) ?? key;
   if (bin === undefined) {
     return [];
   }
-  return typeof bin === 'string' ? [name.replace(/^.*\//u, '')] : Object.keys(object(bin, `${name}'s bin`));
+  return typeof bin === 'string' ? [own.replace(/^.*\//u, '')] : Object.keys(object(bin, `${own}'s bin`));
 }
 
 /**
@@ -92,7 +96,7 @@ async function lockedBinaries(): Promise<ReadonlySet<string>> {
   const found = await Promise.all(
     named.map(async (name) => {
       const manifest = object(parsed(await textOf(`node_modules/${name}/package.json`), `${name}'s manifest`), name);
-      return binariesOf(name, manifest['bin']);
+      return binariesOf(name, manifest);
     }),
   );
   return new Set(found.flat());
@@ -263,6 +267,7 @@ function substituted(args: readonly string[], flag: string, value: string): read
 }
 
 export {
+  binariesOf,
   grammarProblems,
   lockedBinaries,
   repoGrammar,

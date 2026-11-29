@@ -6,9 +6,9 @@
  * job, a line break, an escape outside quotes, and a `pnpm run` of a task the manifest lacks.
  */
 
+import { binariesOf, grammarProblems, lockedBinaries, sourcesOf } from '#lib/repo-tasks.ts';
 import { commandsOf, readScript, taskOf } from '#lib/task-grammar.ts';
 import { describe, test } from 'vitest';
-import { grammarProblems, lockedBinaries, sourcesOf } from '#lib/repo-tasks.ts';
 import type { Forms } from '#lib/task-grammar.ts';
 import { tasks } from '#lib/config.ts';
 
@@ -98,7 +98,27 @@ describe('the task grammar, read by its parts', () => {
   test("reads the locked binaries from the root manifest's dependencies and their installed bin fields", async ({ expect }) => {
     expect.hasAssertions();
     const bins = await lockedBinaries();
-    const asked = ['commitlint', 'knip', 'knip-bun', 'oxlint', 'tsc', 'tsgolint', 'vitest', 'npx', 'pnpm', 'esbuild', 'acorn'];
-    expect(asked.filter((bin) => bins.has(bin))).toStrictEqual(['commitlint', 'knip', 'knip-bun', 'oxlint', 'tsc', 'tsgolint', 'vitest']);
+    const asked = ['commitlint', 'knip', 'knip-bun', 'oxlint', 'tsc', 'tsgolint', 'vitest', 'yaml', 'npx', 'pnpm', 'esbuild', 'acorn'];
+    expect(asked.filter((bin) => bins.has(bin))).toStrictEqual([
+      'commitlint',
+      'knip',
+      'knip-bun',
+      'oxlint',
+      'tsc',
+      'tsgolint',
+      'vitest',
+      'yaml',
+    ]);
+  });
+
+  test("names a string bin by the package's own name, as pnpm links it, and an object bin by its keys", ({ expect }) => {
+    expect.hasAssertions();
+    expect([
+      binariesOf('mk-alias', { bin: 'bin/cmd.js', name: 'mkdirp' }),
+      binariesOf('@scope/tool', { bin: 'cli.js', name: '@scope/tool' }),
+      binariesOf('unnamed', { bin: 'cli.js' }),
+      binariesOf('many', { bin: { one: 'a.js', two: 'b.js' }, name: 'many' }),
+      binariesOf('none', { name: 'none' }),
+    ]).toStrictEqual([['mkdirp'], ['tool'], ['unnamed'], ['one', 'two'], []]);
   });
 });
