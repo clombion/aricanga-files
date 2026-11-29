@@ -12,7 +12,9 @@
  * a query or fragment after it included, wherever its climb lands. A
  * package's name is refused exactly, so a relative path, another package's segment or another case
  * that spells it passes. Each climb glob, linted alone, refuses a climb no other does. Each refusal
- * names its reason. The reducer-purity rule (ADR-0007) refuses `Date` and `Math.random` in a
+ * names its reason. In the harness's code only tools.ts imports process.ts' `run`, by any specifier
+ * and any form, a namespace and `export *` included; a type import and another export stay free.
+ * The reducer-purity rule (ADR-0007) refuses `Date` and `Math.random` in a
  * system's reducer surface. Each fixture is written at its real path in
  * a planted project holding the repository's oxlint configuration; the overrides are read from the
  * population by role, one per member, and the planted population holds two members of each role, so
@@ -31,8 +33,8 @@ import { plantedPopulation } from '#lib/planted-population.ts';
 
 const HARNESS_ID = 'boundaries';
 
-/** The distinct messages of the reasons over every importer: the matrix rows of the four shipping roles, the POC, a climb. */
-const REASON_COUNT = 6;
+/** The distinct messages of the reasons over every importer: the matrix rows of the four shipping roles, the POC, a climb, process.ts' runner. */
+const REASON_COUNT = 7;
 
 describe('the boundary lint', () => {
   test('fails each must-fail fixture and passes each must-pass fixture', async ({ expect }) => {

@@ -52,6 +52,7 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ["a locked binary by name to a project's run", "await project.run('vitest', 'run');\n", true],
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
   ["commands handed to process.ts' run, unread", "import { run as start } from './process.ts';\nawait start(argv, OPTIONS);\n", true],
+  ['process.ts imported dynamically', "const { run } = await import('#lib/process.ts');\nawait run(['git', 'status'], OPTIONS);\n", true],
   ['a resolved binary through tools.ts', "await finished([bin('oxlint'), '--help'], { cwd: '.' });\n", false],
   ["a tool through a project's tool", "await project.tool('oxlint', '--help');\n", false],
   ['a command that is no locked binary, raw', "import { run } from './process.ts';\nawait run(['git', 'status'], OPTIONS);\n", false],

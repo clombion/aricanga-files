@@ -4,7 +4,9 @@
  * syntax tree for a `.bin` path written or joined by hand; a locked binary handed by name, as the
  * first word of a command, to a runner (`run`, `finished`, `outcomeOf`, a child-process call, a
  * project's `run`), which would resolve it through the `PATH` pnpm sets; and a command handed to
- * process.ts' `run` whose first word is no literal, which may be any binary, resolved or not.
+ * process.ts' `run` whose first word is no literal, which may be any binary, resolved or not; and a
+ * dynamic `import()` of process.ts, which hands its runner over where the lint's refusal of an import
+ * of `run` (`import-boundaries.ts`) does not read.
  */
 
 import type { CallExpression, Node, SourceFile } from 'typescript/unstable/ast';
@@ -19,6 +21,7 @@ import {
 } from 'typescript/unstable/ast/is';
 import { Accepted } from '#lint-rules/exemptions.ts';
 import { HARNESS_LIB } from '#lib/test-globs.ts';
+import { SyntaxKind } from 'typescript/unstable/ast';
 import { harnessModules } from '#lib/holders.ts';
 import { lockedBinaries } from '#lib/repo-tasks.ts';
 import { population } from '#lib/scope.ts';
@@ -44,6 +47,9 @@ const RUNNERS = new Accepted([
 
 /** process.ts' runners, by the name it exports: each starts any command it is handed. */
 const RAW_RUNNERS = new Accepted(['run', 'runConcurrently']);
+
+/** process.ts' file name, the last segment of every specifier that names it. */
+const PROCESS_FILE = 'process.ts';
 
 /** The specifiers process.ts is imported by. */
 const PROCESS = new Accepted(['./process.ts', '#lib/process.ts']);
@@ -157,6 +163,17 @@ function importsOf(file: SourceFile, module: string): readonly string[] {
 }
 
 /**
+ * Whether a call is a dynamic `import()` of process.ts, by any specifier naming it.
+ *
+ * @param {CallExpression} call - The call.
+ * @returns {boolean} Whether it is.
+ */
+function importsProcess(call: CallExpression): boolean {
+  const [specifier] = call.arguments;
+  return call.expression.kind === SyntaxKind.ImportKeyword && literal(specifier)?.split('/').at(-LINE_BASE) === PROCESS_FILE;
+}
+
+/**
  * Each place a module runs a locked binary itself, as `path:line: problem`.
  *
  * @param {string} path - The module's path.
@@ -178,6 +195,9 @@ function spawnsIn(path: string, text: string, bins: ReadonlySet<string>): readon
     }
     if (!isCallExpression(node)) {
       return [];
+    }
+    if (importsProcess(node)) {
+      return [`${path}:${lineOf(node.expression.end)}: imports process.ts dynamically: run a command through tools.ts`];
     }
     const problem = callProblem(node, reading);
     return problem === undefined ? [] : [`${path}:${lineOf(node.expression.end)}: ${problem}`];

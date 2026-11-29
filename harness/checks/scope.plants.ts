@@ -5,8 +5,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Dir } from '#lib/package-dirs.ts';
 import { Scripted } from '#lib/scripted.ts';
 import type { WorkspacePackage } from '#lib/workspace.ts';
+import { outcomeOf } from '#lib/tools.ts';
 import path from 'node:path';
-import { run } from '#lib/process.ts';
 import { tmpdir } from 'node:os';
 
 /** How long one git command in a test folder may take, in milliseconds. */
@@ -142,7 +142,7 @@ async function inWorkspaceFolder<Value>(prefix: string, rootManifest: string, us
         await writeFile(path.join(folder, `f${index}.txt`), '');
       }),
     );
-    await run(['git', 'init', '-q'], { cwd: folder, timeoutMs: GIT_TIMEOUT_MS });
+    await outcomeOf(['git', 'init', '-q'], { cwd: folder, timeoutMs: GIT_TIMEOUT_MS });
     const value = await use(folder);
     return value;
   } finally {

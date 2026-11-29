@@ -17,6 +17,10 @@ const MATRIX = '(the role matrix: MAY in harness/lib/import-boundaries.ts)';
 const CLIMB =
   "no relative specifier climbs through a `..` segment: a module outside its importer's directory is named by its package or an import alias, where the importer may import it";
 
+/** The message of the refusal of process.ts' runner to every module of the harness but tools.ts. */
+const RUNNER =
+  "only harness/lib/tools.ts imports process.ts' run: run a command through tools.ts (outcomeOf, finished, a project's run or tool)";
+
 /** The lint's fixtures, each at its real path. */
 const FIXTURES: readonly Fixture[] = [
   {
@@ -44,6 +48,21 @@ const FIXTURES: readonly Fixture[] = [
     text: "export * from '@narratives/framework';\n",
   },
   { fails: false, path: 'harness/lib/near.ts', text: "export * from 'node:fs';\n" },
+  { fails: true, path: 'harness/lib/runner-named.ts', reason: RUNNER, text: "export { run } from './process.ts';\n" },
+  {
+    fails: true,
+    path: 'harness/checks/runner-namespace.ts',
+    reason: RUNNER,
+    text: "import * as processes from '#lib/process.ts';\nexport const go = processes;\n",
+  },
+  { fails: true, path: 'harness/scripts/runner-alias.ts', text: "import { run as start } from '#lib/process.ts';\nexport { start };\n" },
+  { fails: true, path: 'harness/lib/runner-all.ts', text: "export * from './process.ts';\n" },
+  {
+    fails: false,
+    path: 'harness/lib/runner-near.ts',
+    text: "export { environment } from './process.ts';\nexport type { Outcome } from './process.ts';\n",
+  },
+  { fails: false, path: 'harness/lib/tools.ts', text: "export { run } from './process.ts';\n" },
   { fails: true, path: 'packages/systems/chat/src/model/plant.ts', text: 'export const at = (): number => Date.now();\n' },
   { fails: true, path: 'packages/systems/chat/src/model/random.ts', text: 'export const id = (): number => Math.random();\n' },
   { fails: false, path: 'packages/systems/chat/src/state-near.ts', text: 'export const at = (): number => Date.now();\n' },
@@ -183,6 +202,7 @@ const BOUNDED: readonly unknown[] = [
   [['ui/view/**'], [['@p/app', '@p/app2', '@p/sys', '@p/sys2', '@p/view2']]],
   [['ui/view2/**'], [['@p/app', '@p/app2', '@p/sys', '@p/sys2', '@p/view']]],
   [['harness/**', './knip.config.ts', './oxlint.config.ts', './vitest.gate.config.ts'], []],
+  [['harness/lib/tools.ts'], []],
 ];
 
 export { BOUNDED, CLIMB_FORMS, FIXTURES, PLANTED };
