@@ -21,7 +21,7 @@
 
 import { Accepted, Exemptions, site } from '#lint-rules/exemptions.ts';
 import { Doc, currentSpans, currentText, markdownDocs } from '#lib/docs.ts';
-import { adrProblems, fenceProblems, key, linkProblems, spanProblems } from './doc-references.resolve.ts';
+import { adrProblems, key, linkProblems, lockedFenceProblems, spanProblems } from './doc-references.resolve.ts';
 import { describe, test } from 'vitest';
 import { installedPaths, oxlintRuleIds, quotedValues } from './doc-references.installed.ts';
 import { lockedBinaries, repoTasks } from '#lib/repo-tasks.ts';
@@ -84,9 +84,7 @@ describe('the repository', () => {
 
   test('every locked tool in a shell fence runs through pnpm', async ({ expect }) => {
     expect.hasAssertions();
-    const [docs, locked] = await Promise.all([markdownDocs(), lockedBinaries()]);
-    const found = docs.flatMap((doc) => fenceProblems(doc, locked));
-    expect(found).toStrictEqual([]);
+    await expect(lockedFenceProblems(await markdownDocs())).resolves.toStrictEqual([]);
   });
 });
 
@@ -203,13 +201,8 @@ describe('the fence check', () => {
       'docs/planted.md',
       '```sh\noxlint\n$ vitest run\nnpx knip\npnpm dlx jscpd\npnpm exec oxlint\npnpm run check\ngit status\n```\n\n```ts\nconst tsc = 1;\n```\n',
     );
-    const locked = await lockedBinaries();
-    expect(fenceProblems(doc, locked).map((problem) => problem.reference)).toStrictEqual([
-      'oxlint',
-      '$ vitest run',
-      'npx knip',
-      'pnpm dlx jscpd',
-    ]);
+    const found = await lockedFenceProblems([doc]);
+    expect(found.map((problem) => problem.reference)).toStrictEqual(['oxlint', '$ vitest run', 'npx knip', 'pnpm dlx jscpd']);
   });
 
   test('refuses every locked binary run bare, each read from the root manifest, and no other word', async ({ expect }) => {
@@ -217,7 +210,8 @@ describe('the fence check', () => {
     const locked = await lockedBinaries();
     const words = [...locked, 'git', 'esbuild'];
     const doc = new Doc('docs/planted.md', `\`\`\`sh\n${words.map((word) => `${word} --help`).join('\n')}\n\`\`\`\n`);
-    expect(fenceProblems(doc, locked).map((problem) => problem.reference)).toStrictEqual([...locked].map((word) => `${word} --help`));
+    const found = await lockedFenceProblems([doc]);
+    expect(found.map((problem) => problem.reference)).toStrictEqual([...locked].map((word) => `${word} --help`));
   });
 });
 

@@ -8,6 +8,7 @@ import { Accepted, site } from '#lint-rules/exemptions.ts';
 import type { Doc, Link, Prose, Span } from '#lib/docs.ts';
 import { basename, dirname, extname, join, normalize } from 'node:path/posix';
 import { TYPESCRIPT } from '#lib/source-files.ts';
+import { lockedBinaries } from '#lib/repo-tasks.ts';
 
 const SUFFIXES = new Accepted([
   ...TYPESCRIPT,
@@ -281,5 +282,17 @@ function fenceProblems(doc: Doc, locked: ReadonlySet<string>): readonly Unresolv
   return found;
 }
 
+/**
+ * Each locked tool in a shell fence of some docs run bare or through an unlocked runner, read against
+ * the locked binaries (`lockedBinaries`): the gate's reading of the docs' fences.
+ *
+ * @param {readonly Doc[]} docs - The docs.
+ * @returns {Promise<readonly Unresolved[]>} One problem per offending line.
+ */
+async function lockedFenceProblems(docs: readonly Doc[]): Promise<readonly Unresolved[]> {
+  const locked = await lockedBinaries();
+  return docs.flatMap((doc) => fenceProblems(doc, locked));
+}
+
 export type { Resolver };
-export { adrProblems, fenceProblems, key, linkProblems, spanProblems };
+export { adrProblems, key, linkProblems, lockedFenceProblems, spanProblems };
