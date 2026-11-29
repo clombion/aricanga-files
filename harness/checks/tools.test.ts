@@ -5,9 +5,10 @@
  * locked binary itself (`spawns.scan.ts`).
  */
 
-import { ToolError, finished, outcomesOf } from '#lib/tools.ts';
+import { Project, ToolError, finished, outcomesOf } from '#lib/tools.ts';
 import { describe, test } from 'vitest';
 import { repoSpawns, spawnsIn } from './spawns.scan.ts';
+import { EXIT_CLEAN } from '#lib/exit-status.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
 import { isEmpty } from '#lib/lists.ts';
 
@@ -28,6 +29,29 @@ describe('a tool run', () => {
 /** The planted spawn scan's locked binaries. */
 const BINS: ReadonlySet<string> = new Set(['jscpd', 'knip', 'oxlint', 'tsc', 'vitest']);
 
+/** How long a planted child waits for another, and the bound on its run, in milliseconds. */
+const WAIT_MS = 5000;
+const GENEROUS_MS = 20_000;
+
+/**
+ * A command that marks that it started, then waits for another's mark: it exits 0 once it sees it, 1
+ * if it never does, so two of them both exit 0 only when they run at once.
+ *
+ * @param {string} mine - The file it writes when it starts.
+ * @param {string} other - The file it waits for.
+ * @returns {readonly string[]} The command.
+ */
+function waitsFor(mine: string, other: string): readonly string[] {
+  const script = [
+    "const fs = require('node:fs');",
+    `fs.writeFileSync('${mine}', '');`,
+    `const end = Date.now() + ${WAIT_MS};`,
+    `const wait = () => (fs.existsSync('${other}') ? process.exit(0) : Date.now() > end ? process.exit(1) : setTimeout(wait, 20));`,
+    'wait();',
+  ].join(' ');
+  return [process.execPath, '-e', script];
+}
+
 /** A command that prints the variable a Vitest worker sets, or that it is absent. */
 const PRINTS_VITEST = [process.execPath, '-e', "process.stdout.write(process.env['VITEST'] ?? 'absent')"];
 
@@ -39,6 +63,20 @@ describe('runs keeping how each ended', () => {
       { kind: 'finished', status: 0, stdout: 'absent' },
       { argv: ['planted-tool-that-does-not-exist'], kind: 'not-started' },
     ]);
+  });
+
+  test('run every command at once: each of two waits for the other to start', async ({ expect }) => {
+    expect.hasAssertions();
+    const project = await Project.create({ linkModules: false });
+    try {
+      const ended = await outcomesOf([waitsFor('a', 'b'), waitsFor('b', 'a')], { cwd: project.root, timeoutMs: GENEROUS_MS });
+      expect(ended).toMatchObject([
+        { kind: 'finished', status: EXIT_CLEAN },
+        { kind: 'finished', status: EXIT_CLEAN },
+      ]);
+    } finally {
+      await project.remove();
+    }
   });
 });
 
