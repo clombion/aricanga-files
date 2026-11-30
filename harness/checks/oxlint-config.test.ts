@@ -21,8 +21,13 @@ import { population } from '#lib/scope.ts';
 
 const HARNESS_ID = 'oxlint-config';
 
-/** oxlint's numeric spelling of off. */
+/** oxlint's numeric spellings of off, warn and error. */
 const NUMERIC_OFF = 0;
+const NUMERIC_WARN = 1;
+const NUMERIC_ERROR = 2;
+
+/** Where a level's expected problems sit where a member has mechanics. */
+const WITH_MECHANICS = 2;
 
 /** The repository's root, as the URL a module specifier resolves under. */
 const ROOT_URL = `file://${REPO_ROOT}/`;
@@ -133,6 +138,20 @@ describe('the Node env of test support', () => {
   });
 });
 
+/** The problem the config check gives the mechanics rule set at each level: where no member has mechanics, and where one has. */
+const MECHANICS_LEVELS: readonly (readonly [CheckedConfig['rules'][string], readonly string[], readonly string[]])[] = [
+  ['off', [], ['aricanga/mechanics: is "off", not "error"']],
+  ['allow', [], ['aricanga/mechanics: is "allow", not "error"']],
+  [NUMERIC_OFF, [], ['aricanga/mechanics: is 0, not "error"']],
+  [['off', {}], [], ['aricanga/mechanics: is "off", not "error"']],
+  ['error', ['aricanga/mechanics: is "error", not "off"'], []],
+  ['deny', ['aricanga/mechanics: is "deny", not "off"'], []],
+  [['error', { files: ['x'] }], ['aricanga/mechanics: is "error", not "off"'], []],
+  [NUMERIC_ERROR, ['aricanga/mechanics: is 2, not "off"'], []],
+  [NUMERIC_WARN, ['aricanga/mechanics: is 1, not "off"'], ['aricanga/mechanics: is 1, not "error"']],
+  ['warn', ['aricanga/mechanics: is "warn", not "off"'], ['aricanga/mechanics: is "warn", not "error"']],
+];
+
 describe('the oxlint configuration of a population with no mechanics', () => {
   test('turns the Solid ban off where no member has a mechanics module, since its files may not be empty', async ({ expect }) => {
     expect.hasAssertions();
@@ -140,7 +159,7 @@ describe('the oxlint configuration of a population with no mechanics', () => {
     expect(oxlintConfigOf(held).rules['aricanga/mechanics']).toBe('off');
   });
 
-  test('is checked at that level: the mechanics rule off, in any spelling, and at error refused; where a member has mechanics, the reverse', async ({
+  test('is checked at that level: the mechanics rule off, in any spelling, and at error or warn refused; where a member has mechanics, the reverse', async ({
     expect,
   }) => {
     expect.hasAssertions();
@@ -148,38 +167,13 @@ describe('the oxlint configuration of a population with no mechanics', () => {
       plantedPopulation(['ui/view/src/a.tsx'], [['ui/view/', 'view']]),
       plantedPopulation(['packages/core/src/a.ts'], [['packages/core/', 'foundation']]),
     ]);
-    const settings: readonly CheckedConfig['rules'][string][] = [
-      'off',
-      'allow',
-      NUMERIC_OFF,
-      ['off', {}],
-      'error',
-      'deny',
-      ['error', { files: ['x'] }],
-    ];
     const verdicts = (held: Population): readonly (readonly string[])[] =>
-      settings.map((setting) =>
+      MECHANICS_LEVELS.map(([setting]) =>
         configProblems({ jsPlugins: [PLUGIN_PATH], rules: { 'aricanga/mechanics': setting } }, ['mechanics'], held),
       );
     expect([verdicts(bare), verdicts(kernel)]).toStrictEqual([
-      [
-        [],
-        [],
-        [],
-        [],
-        ['aricanga/mechanics: is "error", not "off"'],
-        ['aricanga/mechanics: is "deny", not "off"'],
-        ['aricanga/mechanics: is "error", not "off"'],
-      ],
-      [
-        ['aricanga/mechanics: is "off", not "error"'],
-        ['aricanga/mechanics: is "allow", not "error"'],
-        ['aricanga/mechanics: is 0, not "error"'],
-        ['aricanga/mechanics: is "off", not "error"'],
-        [],
-        [],
-        [],
-      ],
+      MECHANICS_LEVELS.map(([, without]) => without),
+      MECHANICS_LEVELS.map((level) => level[WITH_MECHANICS]),
     ]);
   });
 });
