@@ -31,12 +31,16 @@ const ADR = /\bADR-(?<number>\d{4})\b/giu;
 /**
  * A citation of a decision recorded outside the repository, in any letter case: an audit or its
  * year (`audit js261126`, `js261125`), a finding (`js261126-30`), a card or a verdict's id
- * (`card D-P5-1`, `D-P5-1`, `R1-V1`), a plan's id (`F1b2-R20`, `FD3`, `plan D15`, the `1b plan`),
- * a verification round (`verif-p5`, `verif-rev1`). The decisions are the ADRs (AGENTS.md); current
+ * (`card D-P5-1`, `D-P5-1`, `R1-V1`), a plan's id (`F1b2-R20`, `plan D15`, the `1b plan`), a
+ * verification round (`verif-p5`, `verif-rev1`). The decisions are the ADRs (AGENTS.md); current
  * text cites one. A citation in other words is not read.
  */
 const CITATION =
-  /\b(?:audit js\d{6}|js\d{6}(?:-[A-Z0-9]+)?|card [A-Z]+-[\w-]+|[A-Z]-P\d+-\d+|R\d+-V\d+|F1b2?-[A-Z][\w-]*|FD\d+|verif-[\w-]+|1b plan|plan D\d+)\b/giu;
+  /\b(?:audit js\d{6}|js\d{6}(?:-[A-Z0-9]+)?|card [A-Z]+-[\w-]+|[A-Z]-P\d+-\d+|R\d+-V\d+|F1b2?-[A-Z][\w-]*|verif-[\w-]+|1b plan|plan D\d+)\b/giu;
+/**
+ * A plan's forced decision (`FD3`), in capitals only: in lower case, `fd1` is a file descriptor.
+ */
+const FORCED_DECISION = /\bFD\d+\b/gu;
 const PNPM_RUN = /\bpnpm run (?<task>[\w:.-]+)/gu;
 /** A scoped package specifier, with or without a subpath (`@solidjs/web`). */
 const PACKAGE = /^(?<name>@[\w.-]+\/[\w.-]+)(?:\/.*)?$/u;
@@ -249,7 +253,7 @@ function adrProblems(line: Prose, files: readonly string[]): readonly Unresolved
 }
 
 /**
- * Each citation of a decision recorded outside the repository (`CITATION`): the decision a rule rests
+ * Each citation of a decision recorded outside the repository (`CITATION`, `FORCED_DECISION`): the decision a rule rests
  * on is cited by its ADR.
  *
  * @param {Prose} line - A line of current text.
@@ -257,7 +261,12 @@ function adrProblems(line: Prose, files: readonly string[]): readonly Unresolved
  */
 function citationProblems(line: Prose): readonly Unresolved[] {
   const found: Unresolved[] = [];
-  for (const [reference] of line.text.matchAll(CITATION)) {
+  const cited: Readonly<{ at: number; reference: string }>[] = [];
+  for (const match of [...line.text.matchAll(CITATION), ...line.text.matchAll(FORCED_DECISION)]) {
+    const [reference] = match;
+    cited.push({ at: match.index, reference });
+  }
+  for (const { reference } of cited.toSorted((left, right) => left.at - right.at)) {
     found.push({ line: line.line, path: line.path, problem: 'cites a decision outside the repository: cite its ADR', reference });
   }
   return found;

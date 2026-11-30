@@ -195,6 +195,7 @@ describe('the ADR check', () => {
     ['a forced decision, an audit year and a named round', 'As FD3, js261125 and verif-rev1 had it.', ['FD3', 'js261125', 'verif-rev1']],
     ['any letter case', 'Fixed by f1b2-r20, as Audit JS261126 found.', ['f1b2-r20', 'Audit JS261126']],
     ['an ADR', 'The rule is ADR-0009, as a plan decided it.', []],
+    ['a file descriptor, not a forced decision', 'The child writes to fd1, and fd2 stays open.', []],
   ] as const)('sees a decision cited by %s outside the repository, and lets an ADR through', ([, text, cited], { expect }) => {
     expect.hasAssertions();
     expect(citationProblems({ line: 1, path: 'docs/planted.md', text }).map((problem) => problem.reference)).toStrictEqual(cited);

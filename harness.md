@@ -105,8 +105,8 @@ list.
   or as the tail of a listed path), an installed `node_modules/` path or package; `pnpm run <task>`
   names a root script; `ADR-NNNN` names a decision record, and a decision is cited by its ADR: a
   citation of an audit, a finding, a card or verdict id, a plan's id or a verification round, in the
-  forms `doc-references.resolve.ts`' `CITATION` lists, is refused, and one in other words is not
-  read; a shell fence runs a locked tool (each
+  forms `doc-references.resolve.ts`' `CITATION` and `FORCED_DECISION` list (a forced decision in
+  capitals only, since `fd1` is a file descriptor), is refused, and one in other words is not read; a shell fence runs a locked tool (each
   binary the root manifest's dependencies install, `lockedBinaries`) through `pnpm exec` or
   `pnpm run`.
 - **Owner:** `harness/lib/docs.ts` reads current text; `harness/checks/doc-references.test.ts`
