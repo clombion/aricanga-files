@@ -1,12 +1,31 @@
 /** The renderers of the generated blocks, and the reading of check modules, over planted inputs. */
 
+import { OPENINGS, PATH } from './generated-render.plants.ts';
 import { checkList, pinTable, taskTable } from '#lib/generated-render.ts';
 import { describe, test } from 'vitest';
+import type { CheckModule } from '#lib/checks.ts';
 import { ConfigError } from '#lib/config.ts';
 import { LOCK } from './scope.plants.ts';
 import { checkModules } from '#lib/checks.ts';
 import { pinned } from '#lib/pins.ts';
 import { run } from '#lib/generated.ts';
+
+/**
+ * What the check list reads of one planted module: the modules it lists, or its refusal's words.
+ *
+ * @param {string} text - The module's text.
+ * @returns {readonly CheckModule[] | string} The modules, or the refusal's words.
+ */
+function readingOf(text: string): readonly CheckModule[] | string {
+  try {
+    return checkModules([[PATH, text]]);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      return error.message;
+    }
+    throw error;
+  }
+}
 
 const DOC = "/**\n * Holds the planted rule.\n */\n\nconst HARNESS_ID = 'planted';\n";
 
@@ -31,6 +50,11 @@ describe('the check modules', () => {
     expect(() => checkModules([['bare.test.ts', "const HARNESS_ID = 'bare';\n"]])).toThrow(
       new ConfigError('the check module bare.test.ts opens with no doc comment stating what it holds'),
     );
+  });
+
+  test.for(OPENINGS)('reads %s as its parsed tree gives it', ([, text, read], { expect }) => {
+    expect.hasAssertions();
+    expect(readingOf(text)).toStrictEqual(read);
   });
 });
 
