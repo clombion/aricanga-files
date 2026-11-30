@@ -61,17 +61,28 @@ describe('the repository', () => {
 });
 
 describe('the apps', () => {
-  test('are the members whose root holds a vite.config.ts: a nested or harness vite.config.ts is no app', async ({ expect }) => {
+  test('are the members whose root holds a vite.config.ts, whatever their role: one of a role without it, a nested or a harness vite.config.ts is no app', async ({
+    expect,
+  }) => {
     expect.hasAssertions();
     const held = await plantedPopulation(
-      ['packages/app/vite.config.ts', 'packages/core/sub/vite.config.ts', 'packages/view/src/main.ts', 'harness/x/vite.config.ts'],
+      [
+        'packages/app/vite.config.ts',
+        'packages/other/src/main.ts',
+        'packages/core/sub/vite.config.ts',
+        'packages/kit/vite.config.ts',
+        'packages/view/src/main.ts',
+        'harness/x/vite.config.ts',
+      ],
       [
         ['packages/app/', 'experience'],
+        ['packages/other/', 'experience'],
         ['packages/core/', 'foundation'],
+        ['packages/kit/', 'foundation'],
         ['packages/view/', 'view'],
       ],
     );
-    expect(appsOf(held)).toStrictEqual(['packages/app']);
+    expect(appsOf(held)).toStrictEqual(['packages/app', 'packages/kit']);
   });
 });
 
