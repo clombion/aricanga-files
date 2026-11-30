@@ -180,6 +180,11 @@ const CLAIMS: readonly Claim[] = [
     probe: probe(/^async function toolOutcome\(name: string, args/mu, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
   },
   {
+    clause: "the one place a locked binary's path is joined",
+    path: 'harness.md',
+    probe: probe(/\bfromRoot\('node_modules', '\.bin', name\)/u, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
+  },
+  {
     clause: 'The one owner of starting a child process',
     path: `${HARNESS_LIB}process.ts`,
     probe: probe(/^import .* from 'node:child_process';$/mu, `${HARNESS_LIB}process.ts`),

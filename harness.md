@@ -40,9 +40,11 @@ A check's planted tool runs are read whole (`harness/lib/ran-whole.ts`): each go
 (`tool`, `whole`, a project's `tool` and `run`), given the statuses it may end with and a reading of
 its words that refuses words it does not read as the tool's own, such as oxlint's configuration
 failure, which exits 1 as findings do. A refused run names the command, how it ended and its words on
-both streams. The build check's Vite build and the dupes, stress and performance-baseline scripts run
-their tools through `bin` and keep each outcome whole as they report it (Vite's output with its
-status, jscpd's reason with its words, a hunted copy's status with its output, Playwright's listing).
+both streams. The build check's Vite build runs through `tool`, read whole as a check's run is (Vite's
+words for a failed build). The dupes, stress and performance-baseline scripts run theirs through
+`toolOutcome`, the one place a locked binary's path is joined. Each keeps its outcome whole as it
+reports it (jscpd's reason with its words, a hunted copy's status with its output, Playwright's run's
+status with its words).
 
 ## Shipped checks
 
