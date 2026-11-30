@@ -33,6 +33,8 @@ const TURNED_OFF = Exemptions.grouped({
     'import/prefer-default-export',
   ],
   'contradicts promise/prefer-await-to-then': ['oxc/no-async-await'],
+  "contradicts the owner registry's settings rule (harness/lib/owner-rules.ts), which grants its owner, harness/lib/process.ts, every read of process.env and refuses every read to every other module, in every form; this rule sees the member form alone":
+    ['node/no-process-env'],
   'contradicts typescript/prefer-optional-chain': ['oxc/no-optional-chaining'],
   'contradicts unicorn/no-null: absence is written undefined, the form exactOptionalPropertyTypes types': ['eslint/no-undefined'],
   'contradicts unicorn/prefer-ternary': ['eslint/no-ternary'],

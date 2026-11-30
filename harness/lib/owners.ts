@@ -7,9 +7,9 @@
  * file's root is its holder's (`Population.holderOf`), whatever its kind.
  * The scan asks TypeScript's checker what each name resolves to, so an aliased import, a destructured
  * binding, a `globalThis.` or `window.` chain and an element access all resolve to the declaration
- * they stand for. It matches uses, never imports or types: importing a type to annotate with it is
- * not a use. It cannot see a use reached through `eval`, `Reflect.get` with a computed key, or a
- * callable passed in from outside the covered roots.
+ * they stand for, and so does `Reflect.get` with a literal key. It matches uses, never imports or
+ * types: importing a type to annotate with it is not a use. It cannot see a use reached through
+ * `eval`, `Reflect.get` with a computed key, or a callable passed in from outside the covered roots.
  */
 
 import type { Identifier, Node, SourceFile } from 'typescript/unstable/ast';
@@ -131,7 +131,35 @@ function propertyOf(scan: Scan, holder: Node, name: string | undefined): TsSymbo
 }
 
 /**
- * The symbol a node uses: a property read, a string-keyed element read, a destructured property or a name.
+ * Whether a callee is `Reflect.get`, which reads its first argument's property its second names.
+ *
+ * @param {Node} callee - The callee.
+ * @returns {boolean} Whether it is.
+ */
+function reflectsGet(callee: Node): boolean {
+  return (
+    isPropertyAccessExpression(callee) &&
+    isIdentifier(callee.expression) &&
+    callee.expression.text === 'Reflect' &&
+    callee.name.text === 'get'
+  );
+}
+
+/**
+ * The property `Reflect.get`'s arguments read: its first argument's, named by a literal second.
+ *
+ * @param {Scan} scan - The open scan.
+ * @param {readonly Node[]} args - The call's arguments.
+ * @returns {TsSymbol | undefined} The property's symbol, or undefined for a computed key.
+ */
+function reflected(scan: Scan, args: readonly Node[]): TsSymbol | undefined {
+  const [target, key] = args;
+  return target !== undefined && key !== undefined && isStringLiteral(key) ? propertyOf(scan, target, key.text) : undefined;
+}
+
+/**
+ * The symbol a node uses: a property read, a string-keyed element read (`Reflect.get` with a literal
+ * key among them), a destructured property or a name.
  *
  * @param {Scan} scan - The open scan.
  * @param {Node} node - The node.
@@ -144,6 +172,9 @@ function usedSymbol(scan: Scan, node: Node): TsSymbol | undefined {
   }
   if (isElementAccessExpression(node) && isStringLiteral(node.argumentExpression)) {
     return propertyOf(scan, node.expression, node.argumentExpression.text);
+  }
+  if (isCallExpression(node) && reflectsGet(node.expression)) {
+    return reflected(scan, node.arguments);
   }
   if (isBindingElement(node) && isObjectBindingPattern(node.parent)) {
     return propertyOf(scan, node.parent, nameText(node.propertyName ?? node.name));

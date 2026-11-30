@@ -1,6 +1,5 @@
 /** The rule levels of the gate's oxlint configuration: every rule a category turns on stays at error unless it is set here. */
 
-import { HARNESS_LIB } from './test-globs.ts';
 import type { OxlintConfig } from 'oxlint';
 import { TYPESCRIPT } from './source-files.ts';
 
@@ -18,12 +17,6 @@ type MemberRule =
 const RULES: NonNullable<OxlintConfig['rules']> & Readonly<Partial<Record<MemberRule, never>>> = {
   'aricanga/autofocus': 'error',
   'aricanga/controlled': 'error',
-  'aricanga/env': [
-    'error',
-    {
-      owners: [`${HARNESS_LIB}process.ts`, `${HARNESS_LIB}tools.ts`],
-    },
-  ],
   'aricanga/json': 'error',
   'aricanga/labels': 'error',
   'aricanga/own-keys': 'error',
@@ -70,6 +63,7 @@ const RULES: NonNullable<OxlintConfig['rules']> & Readonly<Partial<Record<Member
   'import/no-named-export': 'off',
   'import/prefer-default-export': 'off',
   'jsx-a11y/label-has-associated-control': 'off',
+  'node/no-process-env': 'off',
   'node/no-top-level-await': 'off',
   'oxc/no-async-await': 'off',
   'oxc/no-optional-chaining': 'off',

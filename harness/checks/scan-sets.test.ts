@@ -36,7 +36,6 @@ const UNREACHED = Exemptions.grouped({
       'harness/lint-rules/rules/autofocus.ts: coverage',
       'harness/lint-rules/rules/closed-rules.ts: coverage',
       'harness/lint-rules/rules/controlled.ts: coverage',
-      'harness/lint-rules/rules/env.ts: coverage',
       'harness/lint-rules/rules/flags.ts: coverage',
       'harness/lint-rules/rules/imports.ts: coverage',
       'harness/lint-rules/rules/json.ts: coverage',

@@ -26,7 +26,6 @@ exemptions"), through which every list a rule consults is declared.
 |---|---|
 | `aricanga/autofocus` | No autofocus or autoFocus attribute; move focus on navigation instead. |
 | `aricanga/controlled` | A bound value/checked/selected only on an element that handles its change. |
-| `aricanga/env` | No process.env read outside the settings owners (the `owners` globs). |
 | `aricanga/flags` | No loading/error signal in a component; read the state from the view-model. |
 | `aricanga/json` | Import JSON with { type: 'json' }. |
 | `aricanga/labels` | A label has `for` or wraps its control; `htmlFor` is the React spelling. |
@@ -81,7 +80,6 @@ re-export, TS2498).
 - A two-argument `.then`, whose rejection handler misses errors thrown in the first, is
   `promise/prefer-catch`'s, proven by a `lint-settings` plant.
 - Some must-fire cases are also refused by a shipped rule, and their fixtures show both:
-  `node/no-process-env` (a `process.env` read),
   `promise/prefer-await-to-then` and `solid/reactivity` (promise work in a part),
   `solid/no-react-specific-props` (`htmlFor`) and `solid/no-destructure` (destructured props).
 - closedworld's shape rules: `total-reads` and `own-keys` are here, and the `declared-sets` check

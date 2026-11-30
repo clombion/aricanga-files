@@ -31,7 +31,6 @@ const HARNESS_ID = 'project-lint-rules';
 const DECLARED = new Accepted([
   'autofocus',
   'controlled',
-  'env',
   'flags',
   'json',
   'labels',
@@ -175,21 +174,21 @@ describe('the repository', () => {
 describe('the fixture reader', () => {
   test('reads a fixture and the path it is planted at', ({ expect }) => {
     expect.hasAssertions();
-    const fixture = parseFixture('harness/lint-rules/fixtures/env/fire-import.fixture', '// path: a/b.ts\nexport {};\n');
+    const fixture = parseFixture('harness/lint-rules/fixtures/labels/fire-import.fixture', '// path: a/b.ts\nexport {};\n');
     expect(fixture).toStrictEqual({
       errors: [],
-      file: 'harness/lint-rules/fixtures/env/fire-import.fixture',
+      file: 'harness/lint-rules/fixtures/labels/fire-import.fixture',
       kind: 'fire',
       path: 'a/b.ts',
-      rule: 'env',
+      rule: 'labels',
       source: 'export {};\n',
     });
   });
 
   test.for([
-    ['harness/lint-rules/fixtures/env/broken.fixture', '// path: a.ts\n'],
-    ['harness/lint-rules/fixtures/env/fire.ts', '// path: a.ts\n'],
-    ['harness/lint-rules/fixtures/env/fire.fixture', 'export {};\n'],
+    ['harness/lint-rules/fixtures/labels/broken.fixture', '// path: a.ts\n'],
+    ['harness/lint-rules/fixtures/labels/fire.ts', '// path: a.ts\n'],
+    ['harness/lint-rules/fixtures/labels/fire.fixture', 'export {};\n'],
   ] as const)('refuses the malformed fixture %s', ([file, text], { expect }) => {
     expect.hasAssertions();
     expect(() => parseFixture(file, text)).toThrow(FixtureError);
@@ -204,9 +203,11 @@ describe('the check', () => {
   test('sees a rule without a fixture of each kind, and a folder without a rule', ({ expect }) => {
     expect.hasAssertions();
     expect(
-      fixtureProblems(['env', 'json'], ['env', 'json', 'gone'], [plantedFixture('env', 'fire'), plantedFixture('json', 'clean')]),
-    ).toStrictEqual(['fixtures/gone: no such rule', 'env: no clean fixture', 'json: no fire fixture']);
-    expect(fixtureProblems(['env'], ['env'], [plantedFixture('env', 'fire'), plantedFixture('env', 'clean')])).toStrictEqual([]);
+      fixtureProblems(['labels', 'json'], ['labels', 'json', 'gone'], [plantedFixture('labels', 'fire'), plantedFixture('json', 'clean')]),
+    ).toStrictEqual(['fixtures/gone: no such rule', 'labels: no clean fixture', 'json: no fire fixture']);
+    expect(fixtureProblems(['labels'], ['labels'], [plantedFixture('labels', 'fire'), plantedFixture('labels', 'clean')])).toStrictEqual(
+      [],
+    );
   });
 
   test('sees a rule the config leaves off, one it adds, one it only warns on, and a missing plugin, and reads each spelling of a level', async ({
@@ -234,16 +235,16 @@ describe('the check', () => {
   test('sees a README row missing, extra or out of date', ({ expect }) => {
     expect.hasAssertions();
     const described = new Map([
-      ['env', 'one'],
+      ['labels', 'one'],
       ['json', 'two'],
     ]);
-    const readme = '| `aricanga/env` | stale |\n| `aricanga/gone` | x |\n';
+    const readme = '| `aricanga/labels` | stale |\n| `aricanga/gone` | x |\n';
     expect(readmeProblems(readme, described)).toStrictEqual([
       'README lists gone: no such rule',
-      'README describes env as "stale", the rule as "one"',
+      'README describes labels as "stale", the rule as "one"',
       'README does not list json',
     ]);
-    expect(readmeProblems('| `aricanga/env` | one |\n| `aricanga/json` | two |\n', described)).toStrictEqual([]);
+    expect(readmeProblems('| `aricanga/labels` | one |\n| `aricanga/json` | two |\n', described)).toStrictEqual([]);
   });
 });
 

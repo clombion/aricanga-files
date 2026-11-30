@@ -18,6 +18,33 @@ const MEMBERS: readonly PlantedMember[] = [
   ['packages/systems/chat/', 'system'],
 ];
 
+/** The forms a module reads `process.env` by, each planted for the `settings` rule: a form left out does not compile. */
+type SettingsRead =
+  | 'a default import'
+  | 'a dynamic import'
+  | 'a globalThis chain'
+  | 'a named import'
+  | 'a namespace import'
+  | 'an alias'
+  | 'an element access'
+  | 'destructured'
+  | 'member'
+  | 'Reflect.get';
+
+/** Each form a module reads `process.env` by, planted. */
+const SETTINGS_READS: Readonly<Record<SettingsRead, string>> = {
+  'Reflect.get': "export const x: unknown = Reflect.get(process, 'env');\n",
+  'a default import': "import proc from 'node:process';\nexport const x = proc.env;\n",
+  'a dynamic import': "export const x = (await import('node:process')).env;\n",
+  'a globalThis chain': 'export const x = globalThis.process.env;\n',
+  'a named import': "import { env } from 'node:process';\nexport const x = env;\n",
+  'a namespace import': "import * as proc from 'node:process';\nexport const x = proc.env;\n",
+  'an alias': 'const p = process;\nexport const x = p.env;\n',
+  'an element access': "export const x = process['env'];\n",
+  destructured: 'const { env } = process;\nexport const x = env;\n',
+  member: 'export const x = process.env.X;\n',
+};
+
 /** One plant per rule and call form: [rule, source]. */
 const FORMS: readonly (readonly [RuleName, string])[] = [
   ['process-start', "import { spawn } from 'node:child_process';\nspawn('x');\n"],
@@ -63,9 +90,7 @@ const FORMS: readonly (readonly [RuleName, string])[] = [
   ['storage', 'window.sessionStorage.clear();\n'],
   ['storage', "globalThis.indexedDB.open('x');\n"],
   ['storage', "document.cookie = 'a=b';\n"],
-  ['settings', 'export const x = process.env.X;\n'],
-  ['settings', 'const { env } = process;\nexport const x = env;\n'],
-  ['settings', "export const x = process['env'];\n"],
+  ...Object.values(SETTINGS_READS).map((text) => ['settings', text] as const),
 ];
 
 /** One canonical use per rule, by its name, planted in every root the rule covers: a rule without one does not compile. */
