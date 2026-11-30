@@ -2,8 +2,11 @@
 
 An oxlint JS plugin, `aricanga`, for the rules no shipped oxlint or `eslint-plugin-solid` rule
 holds. `oxlint.config.ts` loads `plugin.ts` directly: Node strips its types, so the rules are
-TypeScript checked by the harness's own project. Every rule is on as an error, and
-`harness/checks/project-lint-rules.test.ts` proves each one on its fixtures.
+TypeScript checked by the harness's own project. Every rule is on as an error, but
+`aricanga/mechanics` where no member has a mechanics module: it holds nothing without its files, so
+the config turns it off there, and the checks of the config accept exactly that level
+(`harness/checks/rule-levels.ts`). `harness/checks/project-lint-rules.test.ts` proves each rule on its
+fixtures.
 
 The rules and their helpers import each other as `#lint-rules/…`, and the exemption owner's
 modules (`exemptions.ts` and `exemptions/`) each other by relative path. This folder's own

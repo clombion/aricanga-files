@@ -170,6 +170,16 @@ function roleGlobs(held: Population, table: Vocabulary<Readonly<Record<Role, rea
 }
 
 /**
+ * The globs of a population's mechanics modules (`MECHANICS`): empty where no member has one.
+ *
+ * @param {Population} held - The population.
+ * @returns {string[]} The globs.
+ */
+function mechanicsGlobs(held: Population): string[] {
+  return roleGlobs(held, MECHANICS);
+}
+
+/**
  * The modules that run on Node: the harness's code (its directory and the root modules), test
  * support, the runners' tests, a test-infrastructure member's browser tests and the tool configs.
  *
@@ -195,7 +205,7 @@ function nodeModules(held: Population): string[] {
 function memberRules(held: Population): Readonly<Record<MemberRule, MemberSetting>> {
   const testInfrastructure = testInfrastructureGlobs(held);
   const ignored: ['error', { ignore: string[] }] = ['error', { ignore: testInfrastructure }];
-  const mechanics = roleGlobs(held, MECHANICS);
+  const mechanics = mechanicsGlobs(held);
   return {
     'aricanga/flags': ignored,
     'aricanga/legacy': ignored,
@@ -272,4 +282,4 @@ function oxlintConfigOf(held: Population): GateOxlintConfig {
 }
 
 export type { LocaleName };
-export { LOCALE_BANS, namedOverrides, oxlintConfigOf };
+export { LOCALE_BANS, mechanicsGlobs, namedOverrides, oxlintConfigOf };

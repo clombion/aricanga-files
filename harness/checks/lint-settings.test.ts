@@ -9,145 +9,28 @@
  * silences nothing under `respectEslintDisableDirectives: false` and silences its rule with it.
  * `eslint-plugin-solid` is loaded as a JS plugin, a destructured component fails, and its rules in
  * the config are exactly its `v2-strict` config. Every category is on at error, and every rule the
- * config turns off, at the top level or in an override, is declared with its reason: the enabled
- * rule it contradicts, or the code it does not apply to.
+ * config turns off, at the top level or in an override, in any spelling oxlint reads, is declared
+ * with its reason: the enabled rule it contradicts, or the code it does not apply to; the mechanics
+ * rule a population with no mechanics module turns off needs none (`rule-levels.ts`).
  */
 
-import { Accepted, Exemptions } from '#lint-rules/exemptions.ts';
 import type { AnyOxlintConfig, GateOxlintConfig } from '#lib/oxlint-shape.ts';
-import { ConfigError, object, parsed } from '#lib/config.ts';
 import { ESLINT_DIRECTIVE_TEXT, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TEXT } from './lint-settings.plants.ts';
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { UNUSED_DIRECTIVE, codeOf, oxlintDiagnostics } from '#lib/lint-rules.ts';
-import { config, lint, plantedCodes, plantedMessages, repoConfig } from './lint-settings.run.ts';
+import { categoryProblems, enabled, turnedOff, undeclared } from './lint-settings.strictness.ts';
+import { config, lint, plantedCodes, plantedMessages, repoConfig, v2Strict } from './lint-settings.run.ts';
 import { describe, test } from 'vitest';
+import { ConfigError } from '#lib/config.ts';
 import type { Options } from './lint-settings.run.ts';
-import { finished } from '#lib/tools.ts';
-import { fromRoot } from '#lib/paths.ts';
+import { plantedPopulation } from '#lib/planted-population.ts';
+import { population } from '#lib/scope.ts';
 
 const HARNESS_ID = 'lint-settings';
 
-/** The oxlint rule categories: the config turns every one on at error. */
-const CATEGORIES = new Accepted(['correctness', 'suspicious', 'perf', 'pedantic', 'style', 'restriction', 'nursery']);
-
-/**
- * The rules the config turns off, each with its reason: the enabled rule it contradicts, the
- * mirrored config that turns it off, or the code it does not apply to. A rule turned off and not
- * listed fails, and so does an entry the config does not turn off.
- */
-const TURNED_OFF = Exemptions.grouped({
-  'a Vitest setup file registers its hooks at top level, outside any describe; the override holds only harness/lib/guards.ts': [
-    'vitest/require-top-level-describe',
-  ],
-  'asks for the truthy and falsy matchers vitest/prefer-strict-boolean-matchers refuses; toBe(true) and toBe(false) stay': [
-    'vitest/prefer-to-be-falsy',
-    'vitest/prefer-to-be-truthy',
-  ],
-  'bans Node builtins from browser code; the override turns it off only for the code that runs on Node': ['import/no-nodejs-modules'],
-  'contradicts eslint/prefer-object-spread': ['oxc/no-rest-spread-properties'],
-  'contradicts import/no-default-export, which holds every module to named exports': [
-    'import/no-named-export',
-    'import/prefer-default-export',
-  ],
-  'contradicts promise/prefer-await-to-then': ['oxc/no-async-await'],
-  'contradicts typescript/prefer-optional-chain': ['oxc/no-optional-chaining'],
-  'contradicts unicorn/no-null: absence is written undefined, the form exactOptionalPropertyTypes types': ['eslint/no-undefined'],
-  'contradicts unicorn/prefer-ternary': ['eslint/no-ternary'],
-  'contradicts unicorn/prefer-top-level-await; the browser entries are ES modules': ['node/no-top-level-await'],
-  'contradicts vitest/prefer-importing-vitest-globals': ['vitest/no-importing-vitest-globals'],
-  'contradicts vitest/require-hook': ['vitest/no-hooks'],
-  "has no setting for Solid's `for`; label association is the project rule aricanga/labels (ADR-0008)": [
-    'jsx-a11y/label-has-associated-control',
-  ],
-  'off in eslint-plugin-solid v2-strict, which the config mirrors exactly (the v2-strict test below)': [
-    'solid/no-react-deps',
-    'solid/no-array-handlers',
-    'solid/prefer-show',
-    'solid/no-proxy-apis',
-    'solid/prefer-classlist',
-  ],
-  'oxlint, knip, stylelint, Vite, Playwright and Vitest load the plugin and config modules through their default export; the override holds only those (the root modules anchored at the root)':
-    ['import/no-default-export'],
-  "restates the gate config's one testTimeout, which the vitest-settings check holds": ['vitest/require-test-timeout'],
-  "the TypeScript API exposes a symbol's kind only as bit flags; the override holds only harness/lib/checker.ts": ['eslint/no-bitwise'],
-});
-
-const SEVERITY = /^(?:off|0)$/u;
 /** The numeric severities a config may write. */
 const NUMERIC_OFF = 0;
 const NUMERIC_ERROR = 2;
-
-/**
- * The severity of one rule setting: the setting, or the first element of an array setting.
- *
- * @param {unknown} setting - A rule's setting.
- * @returns {unknown} Its severity.
- */
-function severity(setting: unknown): unknown {
-  if (!Array.isArray(setting)) {
-    return setting;
-  }
-  const levels: readonly unknown[] = setting;
-  const [level] = levels;
-  return level;
-}
-
-/**
- * The rules a config turns on, among those named with `prefix`.
- *
- * @param {Options} rules - A config's rule settings.
- * @param {string} prefix - The start of the rule names to read.
- * @returns {readonly string[]} The enabled rules, sorted.
- */
-function enabled(rules: Options, prefix: string): readonly string[] {
-  return Object.keys(rules)
-    .filter((rule) => rule.startsWith(prefix) && !SEVERITY.test(String(severity(rules[rule]))))
-    .toSorted();
-}
-
-/**
- * The rules a config turns off, at the top level and in every override.
- *
- * @param {Pick<GateOxlintConfig, 'overrides' | 'rules'>} repo - The config.
- * @returns {readonly string[]} The rules turned off, sorted.
- */
-function turnedOff(repo: Pick<GateOxlintConfig, 'overrides' | 'rules'>): readonly string[] {
-  const ruleSets = [repo.rules, ...repo.overrides.map((entry) => entry.rules)];
-  const off = ruleSets.flatMap((all: Options) => {
-    const on = new Set(enabled(all, ''));
-    return Object.keys(all).filter((rule) => !on.has(rule));
-  });
-  return [...new Set(off)].toSorted();
-}
-
-/**
- * The categories a config does not turn on at error.
- *
- * @param {Pick<GateOxlintConfig, 'categories'>} repo - The config.
- * @returns {readonly string[]} One problem per category.
- */
-function categoryProblems(repo: Pick<GateOxlintConfig, 'categories'>): readonly string[] {
-  const levels = new Map(Object.entries(repo.categories));
-  return [...CATEGORIES].filter((category) => levels.get(category) !== 'error').map((category) => `${category} is not at error`);
-}
-
-/**
- * The `v2-strict` rules of eslint-plugin-solid, read from the locked plugin.
- *
- * @returns {Promise<Options>} The rule settings.
- */
-async function v2Strict(): Promise<Options> {
-  const done = await finished(
-    [
-      process.execPath,
-      '--input-type=module',
-      '-e',
-      "const m = await import('eslint-plugin-solid/configs/v2-strict'); process.stdout.write(JSON.stringify(m.default.rules));",
-    ],
-    { cwd: fromRoot() },
-  );
-  return object(parsed(done.stdout, 'v2-strict rules'), 'v2-strict rules');
-}
 
 /**
  * The rule settings of the repository config.
@@ -236,9 +119,27 @@ describe('the strictness of the config', () => {
 
   test('declares every rule it turns off with its reason', async ({ expect }) => {
     expect.hasAssertions();
-    const repo = await repoConfig();
-    const off = turnedOff(repo);
-    expect(TURNED_OFF.unexempted(off)).toStrictEqual([]);
+    const [repo, held] = await Promise.all([repoConfig(), population()]);
+    expect(undeclared(repo, held)).toStrictEqual([]);
+  });
+
+  test('needs no reason for the mechanics rule a population with no mechanics module turns off, and one for any other rule off, in any spelling', async ({
+    expect,
+  }) => {
+    expect.hasAssertions();
+    const [repo, bare, kernel] = await Promise.all([
+      repoConfig(),
+      plantedPopulation(['packages/app/src/a.ts'], [['packages/app/', 'experience']]),
+      plantedPopulation(['packages/core/src/a.ts'], [['packages/core/', 'foundation']]),
+    ]);
+    const planted: Pick<GateOxlintConfig, 'overrides' | 'rules'> = {
+      overrides: repo.overrides,
+      rules: { ...repo.rules, 'aricanga/mechanics': 'off', 'eslint/no-ternary': 'allow', 'oxc/planted': NUMERIC_OFF },
+    };
+    expect([undeclared(planted, bare), undeclared(planted, kernel)]).toStrictEqual([
+      ['oxc/planted'],
+      ['aricanga/mechanics', 'oxc/planted'],
+    ]);
   });
 
   test('sees a category left out or below error, and a rule turned off at the top or in an override', ({ expect }) => {
@@ -293,8 +194,8 @@ describe('the rule comparison', () => {
     expect.hasAssertions();
     const rules = { other: 'error', 'solid/a': 'error', 'solid/b': NUMERIC_ERROR, 'solid/c': 'off', 'solid/d': ['warn', {}] };
     expect(enabled(rules, 'solid/')).toStrictEqual(['solid/a', 'solid/b', 'solid/d']);
-    expect(enabled({ 'solid/a': NUMERIC_OFF }, 'solid/')).toStrictEqual([]);
+    expect(enabled({ 'solid/a': NUMERIC_OFF, 'solid/b': 'allow', 'solid/c': 'deny' }, 'solid/')).toStrictEqual(['solid/c']);
   });
 });
 
-export { HARNESS_ID, categoryProblems, enabled, turnedOff };
+export { HARNESS_ID };

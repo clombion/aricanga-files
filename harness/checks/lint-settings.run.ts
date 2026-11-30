@@ -3,11 +3,13 @@
 import type { AnyOxlintConfig, GateOxlintConfig } from '#lib/oxlint-shape.ts';
 import { GLOBAL_INTL_PLANT, LOCALE_PLANTS, PLANTS } from './lint-settings.plants.ts';
 import { OXLINT_REPORT, TYPED_OXLINT_CONFIG_FILES, codeOf, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
+import { Project, finished } from '#lib/tools.ts';
+import { object, parsed } from '#lib/config.ts';
 import type { Diagnostic } from '#lib/lint-rules.ts';
 import { LOCALE_BANS } from '#lib/oxlint-config.ts';
 import type { LocaleName } from '#lib/oxlint-config.ts';
 import type { NoOther } from '#lib/readonly.ts';
-import { Project } from '#lib/tools.ts';
+import { fromRoot } from '#lib/paths.ts';
 import { oxlintConfig } from '#lib/config-modules.ts';
 
 /** A config's rule settings or options, as plain values. */
@@ -156,5 +158,23 @@ async function plantedMessages(): Promise<readonly [Options, Options]> {
   ];
 }
 
+/**
+ * The `v2-strict` rules of eslint-plugin-solid, read from the locked plugin.
+ *
+ * @returns {Promise<Options>} The rule settings.
+ */
+async function v2Strict(): Promise<Options> {
+  const done = await finished(
+    [
+      process.execPath,
+      '--input-type=module',
+      '-e',
+      "const m = await import('eslint-plugin-solid/configs/v2-strict'); process.stdout.write(JSON.stringify(m.default.rules));",
+    ],
+    { cwd: fromRoot() },
+  );
+  return object(parsed(done.stdout, 'v2-strict rules'), 'v2-strict rules');
+}
+
 export type { Options };
-export { config, lint, plantedCodes, plantedMessages, repoConfig };
+export { config, lint, plantedCodes, plantedMessages, repoConfig, v2Strict };

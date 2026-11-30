@@ -7,17 +7,19 @@
  * each rule on its must-fire fixtures and nothing at all on the must-stay-clean ones, and `tsc` over the same
  * project must report on each fixture exactly the error codes its `// tsc:` line declares, and nothing outside
  * the fixtures (`harness/lib/lint-fixtures.ts`). The config turns
- * on exactly the plugin's rules, as errors, and the README's table lists exactly them with their
+ * on exactly the plugin's rules, each at the level the population gives it (`rule-levels.ts`: error,
+ * and the mechanics rule off where no member has a mechanics module), and the README's table lists exactly them with their
  * descriptions. A rule's list restating the kernel's names is held live here: each name in
  * `view-imports`' `KERNEL_NAMES` is exported, under that name, by a kernel member's shipping module's own declaration.
  */
 
 import { FixtureError, codesAt, compileProblems, fixtureFolders, fixtures, parseFixture, runFixtures } from '#lib/lint-fixtures.ts';
 import { PLUGIN_NAME, RULES } from '#lint-rules/plugin.ts';
+import { PLUGIN_PATH, configProblems } from './rule-levels.ts';
 import { describe, test } from 'vitest';
 import { Accepted } from '#lint-rules/exemptions.ts';
+import type { CheckedConfig } from './rule-levels.ts';
 import type { Fixture } from '#lib/lint-fixtures.ts';
-import type { GateOxlintConfig } from '#lib/oxlint-shape.ts';
 import { KERNEL_NAMES } from '#lint-rules/rules/view-imports.ts';
 import { oxlintConfig } from '#lib/config-modules.ts';
 import { population } from '#lib/scope.ts';
@@ -47,7 +49,6 @@ const DECLARED = new Accepted([
   'view-imports',
   'vm-prop',
 ]);
-const PLUGIN_PATH = './harness/lint-rules/plugin.ts';
 const README = 'harness/lint-rules/README.md';
 const TABLE_ROW = /^\| `aricanga\/(?<rule>[a-z-]+)` \| (?<description>.+) \|$/gmu;
 
@@ -76,55 +77,6 @@ function fixtureProblems(rules: readonly string[], folders: readonly string[], f
     }
   }
   return problems;
-}
-
-/**
- * A rule setting's level: the setting itself, or the first entry of `[level, options]`.
- *
- * @param {unknown} setting - A rule's setting in the config.
- * @returns {unknown} A rule setting's level: the setting itself, or the first entry of `[level, options]`.
- */
-function level(setting: unknown): unknown {
-  if (!Array.isArray(setting)) {
-    return setting;
-  }
-  const entries: readonly unknown[] = setting;
-  const [first] = entries;
-  return first;
-}
-
-/**
- * What is wrong with one configured plugin rule: no such rule, or a level other than error.
- *
- * @param {string} name - The rule's configured name.
- * @param {unknown} setting - Its setting.
- * @param {readonly string[]} rules - The plugin's rules.
- * @returns {readonly string[]} The rule's problem, if any.
- */
-function settingProblems(name: string, setting: unknown, rules: readonly string[]): readonly string[] {
-  if (!rules.includes(name.slice(`${PLUGIN_NAME}/`.length))) {
-    return [`${name}: not a rule of the plugin`];
-  }
-  const severity = level(setting);
-  return severity === 'error' ? [] : [`${name}: is ${JSON.stringify(severity)}, not "error"`];
-}
-
-/**
- * What breaks "the config turns on exactly the plugin's rules, as errors".
- *
- * @param {Pick<GateOxlintConfig, 'jsPlugins' | 'rules'>} config - The config.
- * @param {readonly string[]} rules - The rules.
- * @returns {readonly string[]} What breaks "the config turns on exactly the plugin's rules, as errors".
- */
-function configProblems(config: Pick<GateOxlintConfig, 'jsPlugins' | 'rules'>, rules: readonly string[]): readonly string[] {
-  const plugins: readonly unknown[] = config.jsPlugins ?? [];
-  const loaded = plugins.includes(PLUGIN_PATH) ? [] : [`jsPlugins does not load ${PLUGIN_PATH}`];
-  const prefix = `${PLUGIN_NAME}/`;
-  const settings: Readonly<Record<string, unknown>> = config.rules;
-  const configured = Object.keys(settings).filter((name) => name.startsWith(prefix));
-  const wrong = configured.flatMap((name) => settingProblems(name, settings[name], rules));
-  const on = new Set(configured.map((name) => name.slice(prefix.length)));
-  return [...loaded, ...wrong, ...rules.filter((rule) => !on.has(rule)).map((rule) => `${prefix}${rule}: not turned on`)];
 }
 
 /**
@@ -200,8 +152,8 @@ describe('the repository', () => {
 
   test('the config turns on exactly the plugin rules, and the README lists them', async ({ expect }) => {
     expect.hasAssertions();
-    const [config, readme] = await Promise.all([oxlintConfig(), textOf(README)]);
-    expect(configProblems(config, ruleNames())).toStrictEqual([]);
+    const [config, readme, held] = await Promise.all([oxlintConfig(), textOf(README), population()]);
+    expect(configProblems(config, ruleNames(), held)).toStrictEqual([]);
     expect(readmeProblems(readme, descriptions())).toStrictEqual([]);
   });
 
@@ -257,23 +209,26 @@ describe('the check', () => {
     expect(fixtureProblems(['env'], ['env'], [plantedFixture('env', 'fire'), plantedFixture('env', 'clean')])).toStrictEqual([]);
   });
 
-  test('sees a rule the config leaves off, one it adds, one it only warns on, and a missing plugin', ({ expect }) => {
+  test('sees a rule the config leaves off, one it adds, one it only warns on, and a missing plugin, and reads each spelling of a level', async ({
+    expect,
+  }) => {
     expect.hasAssertions();
-    const config: Pick<GateOxlintConfig, 'jsPlugins' | 'rules'> = {
+    const held = await population();
+    const config: CheckedConfig = {
       jsPlugins: ['eslint-plugin-solid'],
-      rules: { 'aricanga/env': 'warn', 'aricanga/gone': 'error', 'solid/no-destructure': 'error' },
+      rules: { 'aricanga/gone': 'error', 'aricanga/labels': 'warn', 'solid/no-destructure': 'error' },
     };
-    expect(configProblems(config, ['env', 'json'])).toStrictEqual([
+    expect(configProblems(config, ['json', 'labels'], held)).toStrictEqual([
       'jsPlugins does not load ./harness/lint-rules/plugin.ts',
-      'aricanga/env: is "warn", not "error"',
       'aricanga/gone: not a rule of the plugin',
+      'aricanga/labels: is "warn", not "error"',
       'aricanga/json: not turned on',
     ]);
-    const near: Pick<GateOxlintConfig, 'jsPlugins' | 'rules'> = {
+    const near: CheckedConfig = {
       jsPlugins: [PLUGIN_PATH],
-      rules: { 'aricanga/env': ['error', { owners: [] }], 'aricanga/json': 'error' },
+      rules: { 'aricanga/json': 'deny', 'aricanga/labels': ['error', { planted: [] }] },
     };
-    expect(configProblems(near, ['env', 'json'])).toStrictEqual([]);
+    expect(configProblems(near, ['json', 'labels'], held)).toStrictEqual([]);
   });
 
   test('sees a README row missing, extra or out of date', ({ expect }) => {
@@ -292,4 +247,4 @@ describe('the check', () => {
   });
 });
 
-export { HARNESS_ID, configProblems, fixtureProblems, readmeProblems };
+export { HARNESS_ID, fixtureProblems, readmeProblems };

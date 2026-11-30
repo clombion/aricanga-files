@@ -6,9 +6,11 @@
  * oxlint's globs) with the listed lintable files the population holds.
  */
 
+import { PLUGIN_PATH, configProblems } from './rule-levels.ts';
 import { ROOT_CONFIG_MODULES, knipConfig, oxlintConfig } from '#lib/config-modules.ts';
 import { describe, test } from 'vitest';
 import { namedOverrides, oxlintConfigOf } from '#lib/oxlint-config.ts';
+import type { CheckedConfig } from './rule-levels.ts';
 import type { Population } from '#lib/scope.ts';
 import { REPO_ROOT } from '#lib/paths.ts';
 import { fieldMatches } from '#lint-rules/globs.ts';
@@ -18,6 +20,9 @@ import { plantedPopulation } from '#lib/planted-population.ts';
 import { population } from '#lib/scope.ts';
 
 const HARNESS_ID = 'oxlint-config';
+
+/** oxlint's numeric spelling of off. */
+const NUMERIC_OFF = 0;
 
 /** The repository's root, as the URL a module specifier resolves under. */
 const ROOT_URL = `file://${REPO_ROOT}/`;
@@ -133,6 +138,49 @@ describe('the oxlint configuration of a population with no mechanics', () => {
     expect.hasAssertions();
     const held = await plantedPopulation(['ui/view/src/a.tsx'], [['ui/view/', 'view']]);
     expect(oxlintConfigOf(held).rules['aricanga/mechanics']).toBe('off');
+  });
+
+  test('is checked at that level: the mechanics rule off, in any spelling, and at error refused; where a member has mechanics, the reverse', async ({
+    expect,
+  }) => {
+    expect.hasAssertions();
+    const [bare, kernel] = await Promise.all([
+      plantedPopulation(['ui/view/src/a.tsx'], [['ui/view/', 'view']]),
+      plantedPopulation(['packages/core/src/a.ts'], [['packages/core/', 'foundation']]),
+    ]);
+    const settings: readonly CheckedConfig['rules'][string][] = [
+      'off',
+      'allow',
+      NUMERIC_OFF,
+      ['off', {}],
+      'error',
+      'deny',
+      ['error', { files: ['x'] }],
+    ];
+    const verdicts = (held: Population): readonly (readonly string[])[] =>
+      settings.map((setting) =>
+        configProblems({ jsPlugins: [PLUGIN_PATH], rules: { 'aricanga/mechanics': setting } }, ['mechanics'], held),
+      );
+    expect([verdicts(bare), verdicts(kernel)]).toStrictEqual([
+      [
+        [],
+        [],
+        [],
+        [],
+        ['aricanga/mechanics: is "error", not "off"'],
+        ['aricanga/mechanics: is "deny", not "off"'],
+        ['aricanga/mechanics: is "error", not "off"'],
+      ],
+      [
+        ['aricanga/mechanics: is "off", not "error"'],
+        ['aricanga/mechanics: is "allow", not "error"'],
+        ['aricanga/mechanics: is 0, not "error"'],
+        ['aricanga/mechanics: is "off", not "error"'],
+        [],
+        [],
+        [],
+      ],
+    ]);
   });
 });
 
