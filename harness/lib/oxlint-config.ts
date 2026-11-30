@@ -116,15 +116,16 @@ type LocaleName =
  * Why the harness's code reads no locale, and what replaces each refused use: `Intl`, bare or read
  * from `globalThis` (`window` and `self` are `unicorn/prefer-global-this`'s), `localeCompare` and
  * every `toLocale*` method answer by the process's locale and the runtime's ICU data. The lint keys
- * on a name, not on its receiver or constructor, so each name's message names the replacement of
- * each of its uses by code unit, or says a use has no locale-free form.
+ * on a name, not on its receiver or constructor, so each name's message names, in a clause of its
+ * own (clauses end at `; `), the replacement of each of its uses by code unit, or says a use has no
+ * locale-free form.
  */
 const LOCALE_BANS: Vocabulary<Readonly<Record<LocaleName, string>>> = new Vocabulary<Readonly<Record<LocaleName, string>>>({
-  Intl: `${NO_LOCALE}: compare with byCodeUnit (${HARNESS_LIB}lists.ts) for Collator, format a number with String or toFixed for NumberFormat, a date or a time with toISOString() for DateTimeFormat and RelativeTimeFormat, a list with join(',') for ListFormat; PluralRules, DisplayNames and Segmenter have no locale-free form`,
+  Intl: `${NO_LOCALE}: compare with byCodeUnit (${HARNESS_LIB}lists.ts) for Collator; format a number with String or toFixed for NumberFormat; a date or a time with toISOString() for DateTimeFormat; a list with join(',') for ListFormat; no locale-free form for PluralRules, RelativeTimeFormat, DisplayNames, Segmenter, DurationFormat, Locale, getCanonicalLocales or supportedValuesOf`,
   localeCompare: `${NO_LOCALE}: compare with byCodeUnit (${HARNESS_LIB}lists.ts)`,
   toLocaleDateString: `${NO_LOCALE}: format a date with toISOString()`,
   toLocaleLowerCase: `${NO_LOCALE}: lower-case with toLowerCase()`,
-  toLocaleString: `${NO_LOCALE}: format a number with String or toFixed, a date with toISOString(), an array with join(','), any other value with String(value)`,
+  toLocaleString: `${NO_LOCALE}: format a number with String or toFixed; a date with toISOString(); an array with join(','); any other value with String(value)`,
   toLocaleTimeString: `${NO_LOCALE}: format a time with toISOString()`,
   toLocaleUpperCase: `${NO_LOCALE}: upper-case with toUpperCase()`,
 });

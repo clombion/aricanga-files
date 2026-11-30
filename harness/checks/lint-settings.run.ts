@@ -1,7 +1,7 @@
 /** Runs of the locked oxlint over planted projects, for the `lint-settings` check. */
 
 import type { AnyOxlintConfig, GateOxlintConfig } from '#lib/oxlint-shape.ts';
-import { GLOBAL_INTL_PLANT, LOCALE_PLANTS, PLANTS } from './lint-settings.plants.ts';
+import { GLOBAL_INTL_PLANT, LOCALE_PLANTS, LOCALE_REPLACEMENTS, PLANTS } from './lint-settings.plants.ts';
 import { OXLINT_REPORT, TYPED_OXLINT_CONFIG_FILES, codeOf, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
 import { Project, finished } from '#lib/tools.ts';
 import { object, parsed } from '#lib/config.ts';
@@ -176,5 +176,20 @@ async function v2Strict(): Promise<Options> {
   return object(parsed(done.stdout, 'v2-strict rules'), 'v2-strict rules');
 }
 
+/**
+ * Each refused use whose own clause of its name's message (clauses end at `; `) does not name the use
+ * and its replacement (`LOCALE_REPLACEMENTS`), as `name: use`.
+ *
+ * @returns {readonly string[]} The uses whose clause names no replacement.
+ */
+function missingReplacements(): readonly string[] {
+  return LOCALE_BANS.words.flatMap((name) => {
+    const clauses = LOCALE_BANS.of(name).split('; ');
+    return LOCALE_REPLACEMENTS[name]
+      .filter(([use, replacement]) => !clauses.some((clause) => clause.includes(use) && clause.includes(replacement)))
+      .map(([use]) => `${name}: ${use}`);
+  });
+}
+
 export type { Options };
-export { config, lint, plantedCodes, plantedMessages, repoConfig, v2Strict };
+export { config, lint, missingReplacements, plantedCodes, plantedMessages, repoConfig, v2Strict };

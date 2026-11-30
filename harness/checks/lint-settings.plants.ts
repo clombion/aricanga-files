@@ -140,7 +140,51 @@ const LOCALE_PLANTS: Readonly<Record<LocaleName, string>> = {
 };
 const GLOBAL_INTL_PLANT = 'harness/lib/collator-global.ts';
 
+/**
+ * Each refused use, by name, with the words that name the use and its replacement by code unit (ECMA-402,
+ * ECMA-262): the use's clause of its name's message holds both. A use with no locale-free form is named
+ * with "no locale-free form".
+ */
+const LOCALE_REPLACEMENTS: Readonly<Record<LocaleName, readonly (readonly [string, string])[]>> = {
+  Intl: [
+    ['Collator', 'byCodeUnit'],
+    ['NumberFormat', 'toFixed'],
+    ['DateTimeFormat', 'toISOString()'],
+    ['ListFormat', "join(',')"],
+    ...[
+      'PluralRules',
+      'RelativeTimeFormat',
+      'DisplayNames',
+      'Segmenter',
+      'DurationFormat',
+      'Locale',
+      'getCanonicalLocales',
+      'supportedValuesOf',
+    ].map((use) => [use, 'no locale-free form'] as const),
+  ],
+  localeCompare: [['compare', 'byCodeUnit']],
+  toLocaleDateString: [['date', 'toISOString()']],
+  toLocaleLowerCase: [['lower-case', 'toLowerCase()']],
+  toLocaleString: [
+    ['a number', 'toFixed'],
+    ['a date', 'toISOString()'],
+    ['an array', "join(',')"],
+    ['any other value', 'String(value)'],
+  ],
+  toLocaleTimeString: [['time', 'toISOString()']],
+  toLocaleUpperCase: [['upper-case', 'toUpperCase()']],
+};
+
 const WARNING_PLANT = 'src/warning.ts';
 const WARNING_TEXT = 'export function stop(): void {\n  debugger;\n}\n';
 
-export { ESLINT_DIRECTIVE_TEXT, GLOBAL_INTL_PLANT, LOCALE_PLANTS, PLANTS, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TEXT };
+export {
+  ESLINT_DIRECTIVE_TEXT,
+  GLOBAL_INTL_PLANT,
+  LOCALE_PLANTS,
+  LOCALE_REPLACEMENTS,
+  PLANTS,
+  UNUSED_DIRECTIVE_TEXT,
+  WARNING_PLANT,
+  WARNING_TEXT,
+};

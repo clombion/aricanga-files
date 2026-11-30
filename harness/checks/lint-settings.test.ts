@@ -19,7 +19,7 @@ import { ESLINT_DIRECTIVE_TEXT, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TE
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { UNUSED_DIRECTIVE, codeOf, oxlintDiagnostics } from '#lib/lint-rules.ts';
 import { categoryProblems, enabled, turnedOff, undeclared } from './lint-settings.strictness.ts';
-import { config, lint, plantedCodes, plantedMessages, repoConfig, v2Strict } from './lint-settings.run.ts';
+import { config, lint, missingReplacements, plantedCodes, plantedMessages, repoConfig, v2Strict } from './lint-settings.run.ts';
 import { describe, test } from 'vitest';
 import { ConfigError } from '#lib/config.ts';
 import type { Options } from './lint-settings.run.ts';
@@ -100,6 +100,11 @@ describe('the repository config', () => {
     expect.hasAssertions();
     const [reported, expected] = await plantedMessages();
     expect(reported).toStrictEqual(expected);
+  });
+
+  test("names, in each refused use's own clause of its name's message, that use's replacement or that it has none", ({ expect }) => {
+    expect.hasAssertions();
+    expect(missingReplacements()).toStrictEqual([]);
   });
 
   test('turns on exactly the rules of eslint-plugin-solid v2-strict, loaded as a JS plugin', async ({ expect }) => {
