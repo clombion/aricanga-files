@@ -99,22 +99,38 @@ const REDUCER: Vocabulary<Readonly<Record<Role, readonly string[]>>> = new Vocab
 /** A member's tool configs, which run on Node: its Vite and Playwright configs. */
 const NODE_MODULES: readonly string[] = [...VITE_CONFIGS, ...RUNNER_CONFIGS];
 
-/**
- * Why the harness's code reads no locale: `Intl`, bare or read from `globalThis` (`window` and `self`
- * are `unicorn/prefer-global-this`'s), `localeCompare` and every `toLocale*` method answer by the
- * process's locale and the runtime's ICU data. The message names the replacement.
- */
-const LOCALE = `the harness compares and formats by code unit, never by the process's locale: compare with byCodeUnit (${HARNESS_LIB}lists.ts) and format with String or toFixed`;
+/** The words of a locale refusal's reason, before its replacements. */
+const NO_LOCALE = "the harness compares and formats by code unit, never by the process's locale";
 
-/** The methods that compare or format by the process's locale. */
-const LOCALE_METHODS: readonly string[] = [
-  'localeCompare',
-  'toLocaleDateString',
-  'toLocaleLowerCase',
-  'toLocaleString',
-  'toLocaleTimeString',
-  'toLocaleUpperCase',
-];
+/** The names the harness's code may not read a locale by. */
+type LocaleName =
+  | 'Intl'
+  | 'localeCompare'
+  | 'toLocaleDateString'
+  | 'toLocaleLowerCase'
+  | 'toLocaleString'
+  | 'toLocaleTimeString'
+  | 'toLocaleUpperCase';
+
+/**
+ * Why the harness's code reads no locale, and what replaces each refused use: `Intl`, bare or read
+ * from `globalThis` (`window` and `self` are `unicorn/prefer-global-this`'s), `localeCompare` and
+ * every `toLocale*` method answer by the process's locale and the runtime's ICU data. The lint keys
+ * on a name, not on its receiver or constructor, so each name's message names the replacement of
+ * each of its uses by code unit, or says a use has no locale-free form.
+ */
+const LOCALE_BANS: Vocabulary<Readonly<Record<LocaleName, string>>> = new Vocabulary<Readonly<Record<LocaleName, string>>>({
+  Intl: `${NO_LOCALE}: compare with byCodeUnit (${HARNESS_LIB}lists.ts) for Collator, format a number with String or toFixed for NumberFormat, a date or a time with toISOString() for DateTimeFormat and RelativeTimeFormat, a list with join(',') for ListFormat; PluralRules, DisplayNames and Segmenter have no locale-free form`,
+  localeCompare: `${NO_LOCALE}: compare with byCodeUnit (${HARNESS_LIB}lists.ts)`,
+  toLocaleDateString: `${NO_LOCALE}: format a date with toISOString()`,
+  toLocaleLowerCase: `${NO_LOCALE}: lower-case with toLowerCase()`,
+  toLocaleString: `${NO_LOCALE}: format a number with String or toFixed, a date with toISOString(), an array with join(','), any other value with String(value)`,
+  toLocaleTimeString: `${NO_LOCALE}: format a time with toISOString()`,
+  toLocaleUpperCase: `${NO_LOCALE}: upper-case with toUpperCase()`,
+});
+
+/** The methods that compare or format by the process's locale: every refused name but `Intl`. */
+const LOCALE_METHODS: readonly LocaleName[] = LOCALE_BANS.words.filter((name) => name !== 'Intl');
 
 /** Untracked build output a checkout may hold. */
 const BUILD_OUTPUT = '**/dist/**';
@@ -228,11 +244,11 @@ function namedOverrides(held: Population): ReadonlyMap<OverrideName, GateOverrid
       {
         files: [...HARNESS_CODE],
         rules: {
-          'no-restricted-globals': ['error', { message: LOCALE, name: 'Intl' }],
+          'no-restricted-globals': ['error', { message: LOCALE_BANS.of('Intl'), name: 'Intl' }],
           'no-restricted-properties': [
             'error',
-            ...LOCALE_METHODS.map((property) => ({ message: LOCALE, property })),
-            { message: LOCALE, object: 'globalThis', property: 'Intl' },
+            ...LOCALE_METHODS.map((property) => ({ message: LOCALE_BANS.of(property), property })),
+            { message: LOCALE_BANS.of('Intl'), object: 'globalThis', property: 'Intl' },
           ],
         },
       },
@@ -255,4 +271,5 @@ function oxlintConfigOf(held: Population): GateOxlintConfig {
   };
 }
 
-export { namedOverrides, oxlintConfigOf };
+export type { LocaleName };
+export { LOCALE_BANS, namedOverrides, oxlintConfigOf };

@@ -3,6 +3,7 @@
  * written to break no other rule of the config, so that the codes oxlint reports for it are exactly its own.
  */
 
+import type { LocaleName } from '#lib/oxlint-config.ts';
 import { UNUSED_DIRECTIVE } from '#lib/lint-rules.ts';
 
 const UNUSED_DIRECTIVE_TEXT = "// oxlint-disable-next-line no-console\nexport const value = 'a';\n";
@@ -124,7 +125,22 @@ const PLANTS: Readonly<Record<string, readonly [string, readonly string[]]>> = {
   'src/vitest.config.ts': ['const settings = {};\n\nexport default settings;\n', ['import(no-default-export)']],
 };
 
+/**
+ * The plant of each name the locale ban refuses, by name, and the plant of `Intl` read from
+ * `globalThis`: oxlint shows each with its name's own message (`LOCALE_BANS`).
+ */
+const LOCALE_PLANTS: Readonly<Record<LocaleName, string>> = {
+  Intl: 'harness/lib/collator.ts',
+  localeCompare: 'harness/lib/compare.ts',
+  toLocaleDateString: 'harness/lib/locale-date-string.ts',
+  toLocaleLowerCase: 'harness/lib/locale-lower.ts',
+  toLocaleString: 'harness/lib/locale-string.ts',
+  toLocaleTimeString: 'harness/lib/locale-time-string.ts',
+  toLocaleUpperCase: 'harness/lib/locale-upper.ts',
+};
+const GLOBAL_INTL_PLANT = 'harness/lib/collator-global.ts';
+
 const WARNING_PLANT = 'src/warning.ts';
 const WARNING_TEXT = 'export function stop(): void {\n  debugger;\n}\n';
 
-export { ESLINT_DIRECTIVE_TEXT, PLANTS, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TEXT };
+export { ESLINT_DIRECTIVE_TEXT, GLOBAL_INTL_PLANT, LOCALE_PLANTS, PLANTS, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TEXT };

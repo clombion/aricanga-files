@@ -19,7 +19,7 @@ import { ConfigError, object, parsed } from '#lib/config.ts';
 import { ESLINT_DIRECTIVE_TEXT, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TEXT } from './lint-settings.plants.ts';
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { UNUSED_DIRECTIVE, codeOf, oxlintDiagnostics } from '#lib/lint-rules.ts';
-import { config, lint, plantedCodes, repoConfig } from './lint-settings.run.ts';
+import { config, lint, plantedCodes, plantedMessages, repoConfig } from './lint-settings.run.ts';
 import { describe, test } from 'vitest';
 import type { Options } from './lint-settings.run.ts';
 import { finished } from '#lib/tools.ts';
@@ -210,6 +210,12 @@ describe('the repository config', () => {
   test('fails each planted violation with exactly its rule, and passes the near misses', async ({ expect }) => {
     expect.hasAssertions();
     const [reported, expected] = await plantedCodes();
+    expect(reported).toStrictEqual(expected);
+  });
+
+  test("reports each locale plant with its name's message, which names each use's replacement", async ({ expect }) => {
+    expect.hasAssertions();
+    const [reported, expected] = await plantedMessages();
     expect(reported).toStrictEqual(expected);
   });
 

@@ -1,19 +1,23 @@
 /** Runs of the locked oxlint over planted projects, for the `lint-settings` check. */
 
 import type { AnyOxlintConfig, GateOxlintConfig } from '#lib/oxlint-shape.ts';
+import { GLOBAL_INTL_PLANT, LOCALE_PLANTS, PLANTS } from './lint-settings.plants.ts';
 import { OXLINT_REPORT, TYPED_OXLINT_CONFIG_FILES, codeOf, plantedLintRun, writeOxlintConfig } from '#lib/lint-rules.ts';
 import type { Diagnostic } from '#lib/lint-rules.ts';
+import { LOCALE_BANS } from '#lib/oxlint-config.ts';
+import type { LocaleName } from '#lib/oxlint-config.ts';
 import type { NoOther } from '#lib/readonly.ts';
-import { PLANTS } from './lint-settings.plants.ts';
 import { Project } from '#lib/tools.ts';
 import { oxlintConfig } from '#lib/config-modules.ts';
 
 /** A config's rule settings or options, as plain values. */
 type Options = Readonly<Record<string, unknown>>;
 
+/** A planted lint run: its exit status, and each file's rule codes and what oxlint shows for it (each diagnostic's message and help). */
 interface Lint {
   readonly status: number;
   readonly codes: ReadonlyMap<string, readonly string[]>;
+  readonly shown: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -46,17 +50,31 @@ async function config(merged: Merged = {}): Promise<AnyOxlintConfig> {
 }
 
 /**
+ * Some parts of an oxlint report's diagnostics, by file.
+ *
+ * @param {readonly Diagnostic[]} diagnostics - The report's diagnostics.
+ * @param {(diagnostic: Readonly<Diagnostic>) => readonly string[]} parts - The parts of a diagnostic read.
+ * @returns {ReadonlyMap<string, readonly string[]>} Each file's distinct parts, sorted.
+ */
+function byFile(
+  diagnostics: readonly Diagnostic[],
+  parts: (diagnostic: Readonly<Diagnostic>) => readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const found = new Map<string, readonly string[]>();
+  for (const diagnostic of diagnostics) {
+    found.set(diagnostic.file, [...new Set([...(found.get(diagnostic.file) ?? []), ...parts(diagnostic)])].toSorted());
+  }
+  return found;
+}
+
+/**
  * The rule codes of an oxlint report's diagnostics, by file.
  *
  * @param {readonly Diagnostic[]} diagnostics - The report's diagnostics.
  * @returns {ReadonlyMap<string, readonly string[]>} Each file's distinct codes, sorted.
  */
 function codesByFile(diagnostics: readonly Diagnostic[]): ReadonlyMap<string, readonly string[]> {
-  const found = new Map<string, readonly string[]>();
-  for (const diagnostic of diagnostics) {
-    found.set(diagnostic.file, [...new Set([...(found.get(diagnostic.file) ?? []), codeOf(diagnostic)])].toSorted());
-  }
-  return found;
+  return byFile(diagnostics, (diagnostic) => [codeOf(diagnostic)]);
 }
 
 /**
@@ -64,7 +82,7 @@ function codesByFile(diagnostics: readonly Diagnostic[]): ReadonlyMap<string, re
  *
  * @param {Readonly<Record<string, string>>} files - Each planted file's text, by path.
  * @param {AnyOxlintConfig} planted - The config the run reads.
- * @returns {Promise<Lint>} The run's exit status and codes.
+ * @returns {Promise<Lint>} The run's exit status, codes and what it shows.
  */
 async function lint(files: Readonly<Record<string, string>>, planted: AnyOxlintConfig): Promise<Lint> {
   const project = await Project.create({ copies: TYPED_OXLINT_CONFIG_FILES });
@@ -76,7 +94,11 @@ async function lint(files: Readonly<Record<string, string>>, planted: AnyOxlintC
     );
     await project.writeAll(Object.entries(files));
     const report = await project.tool(OXLINT_REPORT, 'oxlint', ...(await plantedLintRun()), '--format', 'json', ...Object.keys(files));
-    return { codes: codesByFile(report.diagnostics), status: report.status };
+    const shown = byFile(report.diagnostics, (diagnostic) => [
+      diagnostic.message,
+      ...(diagnostic.help === undefined ? [] : [diagnostic.help]),
+    ]);
+    return { codes: codesByFile(report.diagnostics), shown, status: report.status };
   } finally {
     await project.remove();
   }
@@ -98,5 +120,41 @@ async function plantedCodes(): Promise<readonly [Options, Options]> {
   ];
 }
 
+/**
+ * Whether oxlint shows a message: as a part of what it shows, or after its own sentence (`no-restricted-globals`
+ * writes "Unexpected use of 'Intl'." before an entry's message).
+ *
+ * @param {readonly string[]} shown - What oxlint shows for a file.
+ * @param {string} message - The message.
+ * @returns {boolean} Whether it shows it.
+ */
+function shows(shown: readonly string[], message: string): boolean {
+  return shown.some((part) => part === message || part.endsWith(`. ${message}`));
+}
+
+/**
+ * The refused names whose message oxlint shows for each locale plant, and the name each plant
+ * expects: its own (`LOCALE_BANS`), `Intl` for its read from `globalThis`.
+ *
+ * @returns {Promise<readonly [Options, Options]>} The shown and the expected names, by plant.
+ */
+async function plantedMessages(): Promise<readonly [Options, Options]> {
+  const plants: readonly (readonly [string, LocaleName])[] = [
+    ...LOCALE_BANS.words.map((name) => [LOCALE_PLANTS[name], name] as const),
+    [GLOBAL_INTL_PLANT, 'Intl'],
+  ];
+  const paths = new Set(plants.map(([path]) => path));
+  const texts = Object.entries(PLANTS).flatMap(([path, [text]]: readonly [string, readonly [string, readonly string[]]]) =>
+    paths.has(path) ? [[path, text] as const] : [],
+  );
+  const run = await lint(Object.fromEntries(texts), await config());
+  const named = (path: string): readonly string[] =>
+    LOCALE_BANS.words.filter((name) => shows(run.shown.get(path) ?? [], LOCALE_BANS.of(name)));
+  return [
+    Object.fromEntries(plants.map(([path]) => [path, named(path)])),
+    Object.fromEntries(plants.map(([path, name]) => [path, [name]])),
+  ];
+}
+
 export type { Options };
-export { config, lint, plantedCodes, repoConfig };
+export { config, lint, plantedCodes, plantedMessages, repoConfig };
