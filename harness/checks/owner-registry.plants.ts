@@ -29,7 +29,8 @@ type SettingsRead =
   | 'an element access'
   | 'destructured'
   | 'member'
-  | 'Reflect.get';
+  | 'Reflect.get'
+  | 'a template-literal key';
 
 /** Each form a module reads `process.env` by, planted. */
 const SETTINGS_READS: Readonly<Record<SettingsRead, string>> = {
@@ -39,6 +40,7 @@ const SETTINGS_READS: Readonly<Record<SettingsRead, string>> = {
   'a globalThis chain': 'export const x = globalThis.process.env;\n',
   'a named import': "import { env } from 'node:process';\nexport const x = env;\n",
   'a namespace import': "import * as proc from 'node:process';\nexport const x = proc.env;\n",
+  'a template-literal key': 'export const x = process[`env`];\n',
   'an alias': 'const p = process;\nexport const x = p.env;\n',
   'an element access': "export const x = process['env'];\n",
   destructured: 'const { env } = process;\nexport const x = env;\n',

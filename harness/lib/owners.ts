@@ -6,13 +6,16 @@
  * allowed to use it there, or none when no module may), or a free root, every module of which may. A
  * file's root is its holder's (`Population.holderOf`), whatever its kind.
  * The scan asks TypeScript's checker what each name resolves to, so an aliased import, a destructured
- * binding, a `globalThis.` or `window.` chain and an element access all resolve to the declaration
- * they stand for, and so does `Reflect.get` with a literal key. It matches uses, never imports or
- * types: importing a type to annotate with it is not a use. It cannot see a use reached through
- * `eval`, `Reflect.get` with a computed key, or a callable passed in from outside the covered roots.
+ * binding, a `globalThis.` or `window.` chain and an element access by a literal key (a string or a
+ * template with no substitution) all resolve to the declaration they stand for, and so does
+ * `Reflect.get` with a literal key. It matches uses, never imports or types: importing a type to
+ * annotate with it is not a use. It cannot see a use reached through `eval`, a computed key (an
+ * element access or `Reflect.get` by a variable), reflection over the whole object
+ * (`Object.getOwnPropertyDescriptor`, `Object.entries`), or a callable passed in from outside the
+ * covered roots.
  */
 
-import type { Identifier, Node, SourceFile } from 'typescript/unstable/ast';
+import type { Identifier, NoSubstitutionTemplateLiteral, Node, SourceFile, StringLiteral } from 'typescript/unstable/ast';
 import type { Root, Rule, RuleName } from './owner-rules.ts';
 import {
   isBindingElement,
@@ -23,6 +26,7 @@ import {
   isIdentifier,
   isMethodDeclaration,
   isNewExpression,
+  isNoSubstitutionTemplateLiteral,
   isObjectBindingPattern,
   isParameterDeclaration,
   isPropertyAccessExpression,
@@ -131,6 +135,16 @@ function propertyOf(scan: Scan, holder: Node, name: string | undefined): TsSymbo
 }
 
 /**
+ * Whether a key is written literally: a string, or a template with no substitution.
+ *
+ * @param {Node} key - The key.
+ * @returns {boolean} Whether it is.
+ */
+function isLiteralKey(key: Node): key is StringLiteral | NoSubstitutionTemplateLiteral {
+  return isStringLiteral(key) || isNoSubstitutionTemplateLiteral(key);
+}
+
+/**
  * Whether a callee is `Reflect.get`, which reads its first argument's property its second names.
  *
  * @param {Node} callee - The callee.
@@ -154,7 +168,7 @@ function reflectsGet(callee: Node): boolean {
  */
 function reflected(scan: Scan, args: readonly Node[]): TsSymbol | undefined {
   const [target, key] = args;
-  return target !== undefined && key !== undefined && isStringLiteral(key) ? propertyOf(scan, target, key.text) : undefined;
+  return target !== undefined && key !== undefined && isLiteralKey(key) ? propertyOf(scan, target, key.text) : undefined;
 }
 
 /**
@@ -170,7 +184,7 @@ function usedSymbol(scan: Scan, node: Node): TsSymbol | undefined {
   if (isPropertyAccessExpression(node)) {
     return checker.getSymbolAtLocation(node.name);
   }
-  if (isElementAccessExpression(node) && isStringLiteral(node.argumentExpression)) {
+  if (isElementAccessExpression(node) && isLiteralKey(node.argumentExpression)) {
     return propertyOf(scan, node.expression, node.argumentExpression.text);
   }
   if (isCallExpression(node) && reflectsGet(node.expression)) {
