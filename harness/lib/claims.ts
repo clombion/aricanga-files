@@ -180,6 +180,11 @@ const CLAIMS: readonly Claim[] = [
     probe: probe(/\bstylelint\.lint\(/u, `${HARNESS_LIB}stylesheets.ts`, HARNESS_MODULES),
   },
   {
+    clause: "the one reader of a sheet's comments",
+    path: `${HARNESS_LIB}stylesheets.ts`,
+    probe: probe(/\.walkComments\(/u, `${HARNESS_LIB}stylesheets.ts`, HARNESS_MODULES),
+  },
+  {
     clause: "the one module of the harness that names a locked binary's path",
     path: `${HARNESS_LIB}tools.ts`,
     probe: probe(/^async function toolOutcome\(name: string, args/mu, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),

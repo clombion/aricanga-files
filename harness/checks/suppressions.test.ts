@@ -18,18 +18,19 @@
  */
 
 import { CountedExemptions, Exemptions, StaleExemptionError, site } from '#lint-rules/exemptions.ts';
-import { census, isCensused } from './suppressions.census.ts';
+import { SHEET_CASES, UNPARSED } from './suppressions.plants.ts';
+import { census, repoCensus } from './suppressions.census.ts';
 import { closeSession, parse } from '#lib/ts-source.ts';
 import { describe, test } from 'vitest';
-import type { Census } from './suppressions.census.ts';
 import { EXIT_SUCCESS } from '#lib/output.ts';
 import { finished } from '#lib/tools.ts';
 import { fromRoot } from '#lib/paths.ts';
-import { heldFiles } from '#lib/scope.ts';
 import { pathToFileURL } from 'node:url';
-import { textsOf } from '#lib/source-files.ts';
 
 const HARNESS_ID = 'suppressions';
+
+/** The index of a text's first character. */
+const TEXT_START = 0;
 
 /** The suppressions the code holds, keyed by `site(path, tool:rule)`, with their counts and reasons. */
 const SUPPRESSIONS = new CountedExemptions({
@@ -85,18 +86,6 @@ const ADOPTING = new Exemptions({});
 /** The statements a parse of a one-statement module holds. */
 const ONE_STATEMENT = 1;
 
-/**
- * The census over every held file the suppressions can sit in.
- *
- * @returns {Promise<Census>} The census over every held file the suppressions can sit in.
- */
-async function repoCensus(): Promise<Census> {
-  const files = await heldFiles();
-  const texts = await textsOf(files.filter((path) => isCensused(path)));
-  const all = texts.map(([path, text]: readonly [string, string]) => census(path, text));
-  return { problems: all.flatMap((one) => one.problems), sites: all.flatMap((one) => one.sites) };
-}
-
 describe('the repository', () => {
   test('every suppression names its rule, a tool that checks the file, and its reason', async ({ expect }) => {
     expect.hasAssertions();
@@ -126,9 +115,10 @@ describe('the census', () => {
       'a biome-ignore suppresses nothing: Biome is not one of the tools that check this repository',
     ],
     ['/* stylelint-disable-next-line color-named -- why */\nexport {};', 'stylelint does not check .ts files'],
-  ] as const)('refuses %j in a module', ([text, problem], { expect }) => {
+  ] as const)('refuses %j in a module', async ([text, problem], { expect }) => {
     expect.hasAssertions();
-    expect(census('packages/plant/src/a.ts', text).problems.map((found) => found.problem)).toStrictEqual([problem]);
+    const found = await census('packages/plant/src/a.ts', text);
+    expect(found.problems.map((refused) => refused.problem)).toStrictEqual([problem]);
   });
 
   test.for([
@@ -138,14 +128,15 @@ describe('the census', () => {
       'a biome-ignore suppresses nothing: Biome is not one of the tools that check this repository',
     ],
     ['/* oxlint-disable no-console -- why */\na { color: red; }', 'oxlint does not check .css files'],
-  ] as const)('refuses %j in a stylesheet', ([text, problem], { expect }) => {
+  ] as const)('refuses %j in a stylesheet', async ([text, problem], { expect }) => {
     expect.hasAssertions();
-    expect(census('packages/plant/src/a.css', text).problems.map((found) => found.problem)).toStrictEqual([problem]);
+    const found = await census('packages/plant/src/a.css', text);
+    expect(found.problems.map((refused) => refused.problem)).toStrictEqual([problem]);
   });
 });
 
 describe('the census of counted suppressions', () => {
-  test('counts a suppression written as a JSX comment', ({ expect }) => {
+  test('counts a suppression written as a JSX comment', async ({ expect }) => {
     expect.hasAssertions();
     const text = [
       'export const view = (',
@@ -155,13 +146,13 @@ describe('the census of counted suppressions', () => {
       '  </p>',
       ');',
     ].join('\n');
-    expect(census('packages/plant/src/a.tsx', text)).toStrictEqual({
+    await expect(census('packages/plant/src/a.tsx', text)).resolves.toStrictEqual({
       problems: [],
       sites: [site('packages/plant/src/a.tsx', 'oxlint:aricanga/style-prop')],
     });
   });
 
-  test('counts each reasoned suppression under its tool and rule', ({ expect }) => {
+  test('counts each reasoned suppression under its tool and rule', async ({ expect }) => {
     expect.hasAssertions();
     const text = [
       '// oxlint-disable-next-line no-console, no-alert -- the planted pair',
@@ -172,7 +163,7 @@ describe('the census of counted suppressions', () => {
       'const x: number = "a";',
       '/* v8 ignore next -- an unreachable arm */',
     ].join('\n');
-    expect(census('packages/plant/src/a.ts', text)).toStrictEqual({
+    await expect(census('packages/plant/src/a.ts', text)).resolves.toStrictEqual({
       problems: [],
       sites: [
         site('packages/plant/src/a.ts', 'oxlint:no-console'),
@@ -182,9 +173,8 @@ describe('the census of counted suppressions', () => {
         site('packages/plant/src/a.ts', 'coverage:ignore'),
       ],
     });
-    expect(
-      census('packages/plant/src/a.css', '/* stylelint-disable-next-line color-named -- the token is the name */\na{}').sites,
-    ).toStrictEqual([site('packages/plant/src/a.css', 'stylelint:color-named')]);
+    const sheet = await census('packages/plant/src/a.css', '/* stylelint-disable-next-line color-named -- the token is the name */\na{}');
+    expect(sheet.sites).toStrictEqual([site('packages/plant/src/a.css', 'stylelint:color-named')]);
   });
 });
 
@@ -194,17 +184,18 @@ describe('the census of near misses', () => {
     ['const T = `/* @ts-nocheck */ $', '{1}`;'].join(''),
     '// a note about the oxlint-disable convention, not a directive: nothing to see',
     '/** Explains that @ts-ignore is refused here. */\nexport {};',
-  ])('lets a near miss through: %j', (text, { expect }) => {
+  ])('lets a near miss through: %j', async (text, { expect }) => {
     expect.hasAssertions();
-    expect(census('packages/plant/src/a.ts', text)).toStrictEqual({ problems: [], sites: [] });
+    await expect(census('packages/plant/src/a.ts', text)).resolves.toStrictEqual({ problems: [], sites: [] });
   });
 
-  test('lets a comment-like string in a stylesheet through', ({ expect }) => {
+  test.for(SHEET_CASES)("reads %s as stylelint's postcss does", async ([, file, text, sites, problems], { expect }) => {
     expect.hasAssertions();
-    expect(census('packages/plant/src/a.css', 'a::before { content: "/* stylelint-disable */"; }')).toStrictEqual({
-      problems: [],
-      sites: [],
-    });
+    const found = await census(`packages/plant/src/${file}`, text);
+    expect([found.sites, found.problems.map((problem) => problem.problem.slice(TEXT_START, UNPARSED.length))]).toStrictEqual([
+      sites,
+      problems,
+    ]);
   });
 
   test('a counted suppression that went away, or a new one, fails', ({ expect }) => {

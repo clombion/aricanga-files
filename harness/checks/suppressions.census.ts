@@ -1,11 +1,14 @@
 /**
  * The census of the `suppressions` check: each suppression comment of a module, refused or counted
- * under `site(path, tool:rule)`.
+ * under `site(path, tool:rule)`; a stylesheet's and a `css` template's comments are stylelint's
+ * postcss's (`sheetComments`), and a sheet it cannot parse is refused.
  */
 
 import { Accepted, site } from '#lint-rules/exemptions.ts';
+import { SheetError, sheetComments } from '#lib/stylesheets.ts';
+import { TYPESCRIPT, textsOf } from '#lib/source-files.ts';
 import { body, comments, parse } from '#lib/ts-source.ts';
-import { TYPESCRIPT } from '#lib/source-files.ts';
+import { heldFiles } from '#lib/scope.ts';
 
 /** Which suppressing tool checks which file suffix, as `tool:suffix`. */
 const CHECKS = new Accepted([
@@ -23,21 +26,11 @@ const REASONED = /^\s+--\s+\S/u;
 const REFUSED_TS = /^(?<directive>@ts-(?:ignore|nocheck))\b/u;
 const COVERAGE = /^(?:v8|c8|istanbul)\s+ignore\b/u;
 const SUFFIX = /\.[a-z]+$/u;
-/** A stylesheet's quoted strings and comments, an unclosed comment running to the end. */
-const CSS_TOKEN = /(?<quoted>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(?<comment>\/\*[\s\S]*?(?:\*\/|$))/gu;
+/** The suffix a sheet's comment is checked under, wherever the sheet is held: a `.css` file or a module's `css` template. */
+const SHEET = '.css';
 
 /** The number of the first line of a text. */
 const FIRST_LINE = 1;
-
-/**
- * The number of lines of a text.
- *
- * @param {string} text - Any text.
- * @returns {number} Its line count.
- */
-function lineCount(text: string): number {
-  return text.split('\n').length;
-}
 
 /** A suppression comment the census refuses. */
 interface Problem {
@@ -73,31 +66,22 @@ function suffix(path: string): string {
 }
 
 /**
- * The comments of a stylesheet: every comment outside a quoted string.
- *
- * @param {string} text - The stylesheet.
- * @returns {readonly Comment[]} Its comments.
- */
-function cssComments(text: string): readonly Comment[] {
-  const found: Comment[] = [];
-  for (const match of text.matchAll(CSS_TOKEN)) {
-    const comment = match.groups?.['comment'];
-    if (comment !== undefined) {
-      found.push({ line: lineCount(text) - lineCount(text.slice(match.index)) + FIRST_LINE, text: comment });
-    }
-  }
-  return found;
-}
-
-/**
- * The comments of a module or a stylesheet.
+ * The comments of a module or a stylesheet, each with the suffix it is checked under: a module's own
+ * comments under its suffix, and each sheet's (the file itself, or a module's `css` template, read by
+ * stylelint's postcss through `sheetComments`) under `.css`.
  *
  * @param {string} path - The file's path.
  * @param {string} text - The file's text.
- * @returns {readonly Comment[]} Its comments.
+ * @returns {Promise<readonly (readonly [Comment, string])[]>} Its comments, each with its suffix.
  */
-function commentsOf(path: string, text: string): readonly Comment[] {
-  return path.endsWith('.css') ? cssComments(text) : comments(parse(path, text));
+async function commentsOf(path: string, text: string): Promise<readonly (readonly [Comment, string])[]> {
+  if (path.endsWith(SHEET)) {
+    const read = await sheetComments(path, text);
+    return read.map((comment) => [comment, SHEET] as const);
+  }
+  const parsed = parse(path, text);
+  const read = await sheetComments(path, text, parsed);
+  return [...comments(parsed).map((comment) => [comment, suffix(path)] as const), ...read.map((comment) => [comment, SHEET] as const)];
 }
 
 /**
@@ -159,26 +143,59 @@ function verdictOf(directive: string): Verdict {
 }
 
 /**
+ * A file's comments, each with the suffix it is checked under, or the refusal of a sheet stylelint's
+ * postcss cannot parse.
+ *
+ * @param {string} path - The file's path.
+ * @param {string} text - Its text.
+ * @returns {Promise<readonly (readonly [Comment, string])[] | Problem>} The comments, or the refusal.
+ */
+async function readComments(path: string, text: string): Promise<readonly (readonly [Comment, string])[] | Problem> {
+  try {
+    const read = await commentsOf(path, text);
+    return read;
+  } catch (error) {
+    if (error instanceof SheetError) {
+      return { line: FIRST_LINE, path, problem: error.message };
+    }
+    throw error;
+  }
+}
+
+/**
+ * The census of a file's comments: each suppression refused or counted under `(path, tool:rule)`.
+ *
+ * @param {string} path - The file's path.
+ * @param {readonly (readonly [Comment, string])[]} read - Its comments, each with the suffix it is checked under.
+ * @returns {Census} Its refused comments and counted sites.
+ */
+function tally(path: string, read: readonly (readonly [Comment, string])[]): Census {
+  const problems: Problem[] = [];
+  const sites: string[] = [];
+  for (const [comment, kind] of read) {
+    const verdict = verdictOf(body(comment.text));
+    if (verdict !== undefined && 'problem' in verdict) {
+      problems.push({ line: comment.line, path, problem: verdict.problem });
+    } else if (verdict !== undefined && CHECKS.has(`${verdict.tool}:${kind}`)) {
+      sites.push(...verdict.rules.map((rule) => site(path, `${verdict.tool}:${rule}`)));
+    } else if (verdict !== undefined) {
+      problems.push({ line: comment.line, path, problem: `${verdict.tool} does not check ${kind} files` });
+    }
+  }
+  return { problems, sites };
+}
+
+/**
  * The census of one module: each suppression is refused or counted under `(path, tool:rule)`.
  *
  * @param {string} path - The module's path.
  * @param {string} text - The module's text.
- * @returns {Census} Its refused comments and counted sites.
+ * @returns {Promise<Census>} Its refused comments and counted sites: a sheet stylelint's postcss
+ *   cannot parse is one refusal, naming its words.
  */
-function census(path: string, text: string): Census {
-  const problems: Problem[] = [];
-  const sites: string[] = [];
-  for (const comment of commentsOf(path, text)) {
-    const verdict = verdictOf(body(comment.text));
-    if (verdict !== undefined && 'problem' in verdict) {
-      problems.push({ line: comment.line, path, problem: verdict.problem });
-    } else if (verdict !== undefined && CHECKS.has(`${verdict.tool}:${suffix(path)}`)) {
-      sites.push(...verdict.rules.map((rule) => site(path, `${verdict.tool}:${rule}`)));
-    } else if (verdict !== undefined) {
-      problems.push({ line: comment.line, path, problem: `${verdict.tool} does not check ${suffix(path)} files` });
-    }
-  }
-  return { problems, sites };
+async function census(path: string, text: string): Promise<Census> {
+  const read = await readComments(path, text);
+  return 'problem' in read ? { problems: [read], sites: [] } : tally(path, read);
 }
 
 /**
@@ -191,5 +208,21 @@ function isCensused(path: string): boolean {
   return [...CHECKS].some((check) => check.endsWith(`:${suffix(path)}`));
 }
 
-export type { Census };
-export { census, isCensused };
+/**
+ * The census over every held file the suppressions can sit in.
+ *
+ * @returns {Promise<Census>} The census over every held file the suppressions can sit in.
+ */
+async function repoCensus(): Promise<Census> {
+  const files = await heldFiles();
+  const texts = await textsOf(files.filter((path) => isCensused(path)));
+  const all = await Promise.all(
+    texts.map(async ([path, text]: readonly [string, string]) => {
+      const one = await census(path, text);
+      return one;
+    }),
+  );
+  return { problems: all.flatMap((one) => one.problems), sites: all.flatMap((one) => one.sites) };
+}
+
+export { census, repoCensus };

@@ -4,7 +4,8 @@
  * `ts-source.ts`); every sheet is linted with
  * `.stylelintrc.json`, and three scans read across sheets: custom properties defined and read,
  * classes used, and one rule per selector in each media context. Sheets parse through stylelint's
- * own postcss, handed back by a one-rule collector plugin.
+ * own postcss, handed back by a one-rule collector plugin, and a sheet's comments are read from that
+ * parse alone (`sheetComments`): a sheet postcss cannot parse is refused, never scanned by hand.
  */
 
 import type { Rule, RuleBase } from 'stylelint';
@@ -12,13 +13,16 @@ import { TYPESCRIPT, textsOf } from './source-files.ts';
 import { heldFiles, population, typescriptOf } from './scope.ts';
 import { isIdentifier, isNoSubstitutionTemplateLiteral, isTaggedTemplateExpression } from 'typescript/unstable/ast/is';
 import { nodes, parse as parseModule } from './ts-source.ts';
+import type { DeepReadonly } from './readonly.ts';
 import type { OtherSuffix } from './source-files.ts';
 import { Prefixes } from '#lint-rules/exemptions.ts';
 import { Slot } from './lists.ts';
 import { fromRoot } from './paths.ts';
 import { isProduction } from './checker.ts';
-import { present } from './present.ts';
 import stylelint from 'stylelint';
+
+/** A module parsed by TypeScript. */
+type Parsed = ReturnType<typeof parseModule>;
 
 /** A sheet parsed by stylelint's postcss. */
 type Root = ReturnType<RuleBase> extends (root: infer Parsed, ...rest: infer _Rest) => unknown ? Parsed : never;
@@ -79,10 +83,11 @@ async function productFiles<const Suffix extends string>(suffix: OtherSuffix<Suf
  *
  * @param {string} path - The module's path.
  * @param {string} text - Its text.
+ * @param {Parsed} [parsed] - The module parsed, by default parsed here.
  * @returns {readonly Template[]} The templates.
  */
-function cssTemplates(path: string, text: string): readonly Template[] {
-  return nodes(parseModule(path, text)).flatMap((node) => {
+function cssTemplates(path: string, text: string, parsed: Parsed = parseModule(path, text)): readonly Template[] {
+  return nodes(parsed).flatMap((node) => {
     if (!isTaggedTemplateExpression(node) || !isIdentifier(node.tag) || node.tag.text !== 'css') {
       return [];
     }
@@ -110,13 +115,14 @@ function lineAt(text: string, index: number): number {
  *
  * @param {string} path - The file's path.
  * @param {string} text - Its text.
+ * @param {Parsed} [parsed] - The module, where its reader has parsed it already.
  * @returns {readonly Sheet[]} Its sheets.
  */
-function sheetsOf(path: string, text: string): readonly Sheet[] {
+function sheetsOf(path: string, text: string, parsed?: Parsed): readonly Sheet[] {
   if (path.endsWith('.css')) {
     return [{ line: FIRST_LINE, path, text }];
   }
-  return cssTemplates(path, text).map((template) => ({ line: lineAt(text, template.start), path, text: template.text }));
+  return cssTemplates(path, text, parsed).map((template) => ({ line: lineAt(text, template.start), path, text: template.text }));
 }
 
 /**
@@ -178,6 +184,30 @@ async function lintSheet(sheet: Sheet): Promise<readonly SheetFinding[]> {
   return findings;
 }
 
+/** What a stylelint run's warnings are read for: each result's warnings' words. */
+type Warned = Readonly<{ results: readonly Readonly<{ warnings: readonly Readonly<{ text: string }>[] }>[] }>;
+
+/**
+ * The words of every warning of a stylelint run.
+ *
+ * @param {Warned} done - The run.
+ * @returns {readonly string[]} Each warning's text.
+ */
+function warningsOf(done: Warned): readonly string[] {
+  const words: string[] = [];
+  for (const result of done.results) {
+    for (const warning of result.warnings) {
+      words.push(warning.text);
+    }
+  }
+  return words;
+}
+
+/** A sheet stylelint's postcss cannot parse: stylelint fails its lint, and no reader reads its comments. */
+class SheetError extends Error {
+  public override name = 'SheetError';
+}
+
 /**
  * Parse a sheet with stylelint's postcss.
  *
@@ -191,12 +221,52 @@ async function parse(text: string): Promise<Root> {
   };
   collect.ruleName = 'harness/collect';
   collect.messages = {};
-  await stylelint.lint({
+  const done = await stylelint.lint({
     code: text,
     config: { plugins: [stylelint.createPlugin('harness/collect', collect)], rules: { 'harness/collect': true } },
   });
-  return present(captured.take(), 'the sheet stylelint ran its rule over');
+  const root = captured.take();
+  if (root === undefined) {
+    throw new SheetError(`stylelint cannot parse the sheet: ${warningsOf(done).join('; ')}`);
+  }
+  return root;
 }
 
-export { lintSheet, parse, readers, sheets, sheetsOf, withoutSheets };
+/** A comment node of a parsed sheet. */
+type SheetNode = Extract<Root['nodes'][number], Readonly<{ type: 'comment' }>>;
+
+/** A comment of a sheet, on the line of the file it sits in. */
+interface SheetComment {
+  readonly line: number;
+  readonly text: string;
+}
+
+/**
+ * The comments of every sheet a file holds (a `.css` file, each `css` template of a module), as
+ * stylelint's postcss reads them: the one reader of a sheet's comments. A sheet it cannot parse is a
+ * `SheetError`.
+ *
+ * @param {string} path - The file's path.
+ * @param {string} text - Its text.
+ * @param {Parsed} [parsed] - The module, where its reader has parsed it already.
+ * @returns {Promise<readonly SheetComment[]>} Each comment, on its file's line.
+ */
+async function sheetComments(path: string, text: string, parsed?: Parsed): Promise<readonly SheetComment[]> {
+  const found = await Promise.all(
+    sheetsOf(path, text, parsed).map(async (sheet) => {
+      const root = await parse(sheet.text);
+      const comments: SheetComment[] = [];
+      root.walkComments((comment: DeepReadonly<SheetNode>) => {
+        comments.push({
+          line: sheet.line + comment.positionBy().line - FIRST_LINE,
+          text: comment.toString(),
+        });
+      });
+      return comments;
+    }),
+  );
+  return found.flat();
+}
+
+export { SheetError, lintSheet, parse, readers, sheetComments, sheets, sheetsOf, withoutSheets };
 export type { Sheet, SheetFinding };

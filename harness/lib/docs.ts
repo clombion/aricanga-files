@@ -4,7 +4,8 @@
  * "Current text" is what describes the project as it is: the held Markdown files and those under
  * the roadmap (`ROADMAP`), except the history files; the comments of every held TypeScript or
  * JavaScript file (read through `ts-source.ts`, so a string holding `//` is never a comment); the
- * comments of held stylesheets; and the full-line comments of held TOML and YAML. History files
+ * comments of every held sheet, a stylesheet or a module's `css` template, as stylelint's postcss
+ * reads them (`stylesheets.ts`); and the full-line comments of held TOML and YAML. History files
  * record what happened and are left out.
  *
  * Markdown is parsed by `markdown-doc.ts` on the grammar of `markdown-text.ts`.
@@ -18,6 +19,7 @@ import { spansOf, withoutSpans } from './markdown-text.ts';
 import { Doc } from './markdown-doc.ts';
 import type { Population } from './scope.ts';
 import { Prefixes } from '#lint-rules/exemptions.ts';
+import { sheetComments } from './stylesheets.ts';
 
 /** A comment line: its number and its text. */
 type CommentLine = readonly [number, string];
@@ -33,18 +35,17 @@ const SCRIPT = new Prefixes([...TYPESCRIPT, '.js', '.mjs', '.cjs']);
 const STYLE = new Prefixes(['.css']);
 const CONFIG = new Prefixes(['.toml', '.yml', '.yaml']);
 
-const CSS_COMMENT = /\/\*[\s\S]*?\*\//gu;
 const LINE_COMMENT_OPENER = /^\/\/+\s?/u;
 const BLOCK_OPENER = /^\/\*+\s?/u;
 const BLOCK_CLOSER = /\*+\/$/u;
 const BLOCK_STAR = /^\*\s?/u;
 const HASH_OPENER = /^#+\s?/u;
 
+/** A module parsed by TypeScript. */
+type Parsed = ReturnType<typeof parse>;
+
 /** The number of a file's first line. */
 const FIRST_LINE = 1;
-
-/** The index of a text's first character. */
-const TEXT_START = 0;
 
 /**
  * A listed Markdown file, parsed.
@@ -116,27 +117,25 @@ function numbered(first: number, comment: string): readonly CommentLine[] {
 /**
  * The comment lines of TypeScript or JavaScript source, read by the parser.
  *
- * @param {string} path - The file's path.
- * @param {string} text - Its text.
+ * @param {Parsed} parsed - The parsed source.
  * @returns {readonly CommentLine[]} Its comment lines.
  */
-function scriptComments(path: string, text: string): readonly CommentLine[] {
-  return comments(parse(path, text)).flatMap((comment) => numbered(comment.line, comment.text));
+function scriptComments(parsed: Parsed): readonly CommentLine[] {
+  return comments(parsed).flatMap((comment) => numbered(comment.line, comment.text));
 }
 
 /**
- * The comment lines of a stylesheet.
+ * The comment lines of a file's sheets (a `.css` file, a module's `css` templates), as stylelint's
+ * postcss reads them (`sheetComments`).
  *
- * @param {string} text - The stylesheet.
- * @returns {readonly CommentLine[]} Its comment lines.
+ * @param {string} path - The file's path.
+ * @param {string} text - Its text.
+ * @param {Parsed} [parsed] - The module, where its reader has parsed it already.
+ * @returns {Promise<readonly CommentLine[]>} Its sheets' comment lines.
  */
-function styleComments(text: string): readonly CommentLine[] {
-  const found: CommentLine[] = [];
-  for (const match of text.matchAll(CSS_COMMENT)) {
-    const [comment] = match;
-    found.push(...numbered(text.slice(TEXT_START, match.index).split('\n').length, comment));
-  }
-  return found;
+async function styleComments(path: string, text: string, parsed?: Parsed): Promise<readonly CommentLine[]> {
+  const found = await sheetComments(path, text, parsed);
+  return found.flatMap((comment) => numbered(comment.line, comment.text));
 }
 
 /**
@@ -159,27 +158,31 @@ function configComments(text: string): readonly CommentLine[] {
  *
  * @param {string} path - The file's path.
  * @param {string} text - Its text.
- * @returns {readonly CommentLine[]} Its comment lines.
+ * @returns {Promise<readonly CommentLine[]>} Its comment lines.
  */
-function codeComments(path: string, text: string): readonly CommentLine[] {
+async function codeComments(path: string, text: string): Promise<readonly CommentLine[]> {
   if (SCRIPT.ends(path)) {
-    return scriptComments(path, text);
+    const parsed = parse(path, text);
+    return [...scriptComments(parsed), ...(await styleComments(path, text, parsed))];
   }
   if (STYLE.ends(path)) {
-    return styleComments(text);
+    return styleComments(path, text);
   }
   return configComments(text);
 }
 
 /**
- * The held code files whose comments are current text.
+ * The held code files whose comments are current text, each with its comment lines.
  *
- * @returns {Promise<readonly (readonly [string, string])[]>} Each file with its text.
+ * @returns {Promise<readonly (readonly [string, readonly CommentLine[]])[]>} Each file with its comment lines.
  */
-async function codeTexts(): Promise<readonly (readonly [string, string])[]> {
+async function codeLines(): Promise<readonly (readonly [string, readonly CommentLine[]])[]> {
   const held = await heldFiles();
   const texts = await textsOf(held.filter((path) => SCRIPT.ends(path) || STYLE.ends(path) || CONFIG.ends(path)));
-  return texts;
+  const commented = await Promise.all(
+    texts.map(async ([path, body]: readonly [string, string]) => [path, await codeComments(path, body)] as const),
+  );
+  return commented;
 }
 
 /**
@@ -188,12 +191,10 @@ async function codeTexts(): Promise<readonly (readonly [string, string])[]> {
  * @returns {Promise<readonly Prose[]>} The lines.
  */
 async function currentText(): Promise<readonly Prose[]> {
-  const [docs, code] = await Promise.all([markdownDocs(), codeTexts()]);
+  const [docs, commented] = await Promise.all([markdownDocs(), codeLines()]);
   return [
     ...docs.flatMap((doc) => doc.prose()),
-    ...code.flatMap(([path, body]: readonly [string, string]) =>
-      codeComments(path, body).map(([line, text]: CommentLine) => ({ line, path, text: withoutSpans(text) })),
-    ),
+    ...commented.flatMap(([path, lines]) => lines.map(([line, text]: CommentLine) => ({ line, path, text: withoutSpans(text) }))),
   ];
 }
 
@@ -203,11 +204,11 @@ async function currentText(): Promise<readonly Prose[]> {
  * @returns {Promise<readonly Span[]>} The spans.
  */
 async function currentSpans(): Promise<readonly Span[]> {
-  const [docs, code] = await Promise.all([markdownDocs(), codeTexts()]);
+  const [docs, commented] = await Promise.all([markdownDocs(), codeLines()]);
   return [
     ...docs.flatMap((doc) => doc.spans()),
-    ...code.flatMap(([path, body]: readonly [string, string]) =>
-      codeComments(path, body).flatMap(([line, text]: CommentLine) => spansOf(text).map((span) => ({ line, path, text: span }))),
+    ...commented.flatMap(([path, lines]) =>
+      lines.flatMap(([line, text]: CommentLine) => spansOf(text).map((span) => ({ line, path, text: span }))),
     ),
   ];
 }
@@ -215,4 +216,4 @@ async function currentSpans(): Promise<readonly Span[]> {
 export { BlockError } from './block-error.ts';
 export { Doc } from './markdown-doc.ts';
 export type { Block, Link, Prose, Span } from './markdown-text.ts';
-export { currentSpans, currentText, markdown, markdownDocs, markdownPaths };
+export { codeComments, currentSpans, currentText, markdown, markdownDocs, markdownPaths };
