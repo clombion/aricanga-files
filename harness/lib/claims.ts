@@ -1,8 +1,9 @@
 /**
  * Claims of a single owner in current text, each registered with the probe that holds it.
  *
- * A sentence of current text saying `the one owner`, `the only module`, `nowhere else` or `stated
- * once` makes a claim about the code. `CLAIMS` registers each claim by its path and clause with a
+ * A sentence of current text saying `the one owner`, `the only module`, `nowhere else` or
+ * `stated once`, or that something `alone holds` a relation, or that one is `held by` something
+ * `alone`, makes a claim about the code. `CLAIMS` registers each claim by its path and clause with a
  * `Probe`: a pattern that must match in the claim's owner and in no other held TypeScript file
  * in the probe's scope: under its path prefixes, or among the harness's modules (`harnessModules`). A claim with no entry, an entry whose clause is gone, and a probe that
  * matches outside its owner or not in it all fail `harness/checks/one-claims.test.ts`.
@@ -13,7 +14,8 @@
 import { HARNESS_CHECKS, HARNESS_LIB, HARNESS_LINT_RULES, HARNESS_SCRIPTS } from './test-globs.ts';
 
 /** A claim of a single owner, up to the end of its clause. */
-const CLAIM = /\b(?:the (?:one|only) (?:owner|module|place|reader|writer)|nowhere else|stated once)\b[^.;:]*/giu;
+const CLAIM =
+  /\b(?:the (?:one|only) (?:owner|module|place|reader|writer)|nowhere else|stated once|alone holds|held by [^.;:]*?\balone)\b[^.;:]*/giu;
 
 /**
  * A package's name rule, as only `harness/lib/workspace.ts` may write it: the refusal's words, or a
@@ -22,6 +24,9 @@ const CLAIM = /\b(?:the (?:one|only) (?:owner|module|place|reader|writer)|nowher
  * (`packageName`'s docstring says why that fact stands).
  */
 const NAME_RULE = /typeof [\w.]*(?:\bname|\[[']name[']\]) === [']string[']|is no string: a package[']s name is a string, or none/u;
+
+/** The whole chain's scan, the one holder of "a production module imports no non-production module". */
+const WHOLE_CHAIN = /^function wholeChain\(scan: Scan\): Chain \{$/mu;
 
 /** How a module finds where it is on disk: the one thing only `harness/lib/paths.ts` may do. */
 const LOCATES_ITSELF = /\bimport\.meta\.(?:url|dirname|filename)\b/u;
@@ -183,6 +188,30 @@ const CLAIMS: readonly Claim[] = [
     clause: "the one place a locked binary's path is joined",
     path: 'harness.md',
     probe: probe(/\bfromRoot\('node_modules', '\.bin', name\)/u, `${HARNESS_LIB}tools.ts`, HARNESS_MODULES),
+  },
+  {
+    clause: 'alone holds the relation',
+    path: 'docs/roadmap/decisions/0009-whole-chain.md',
+    probe: probe(WHOLE_CHAIN, `${HARNESS_LIB}production-imports.ts`, HARNESS_MODULES),
+  },
+  {
+    clause: 'alone holds that a production module',
+    path: `${HARNESS_LIB}import-boundaries.ts`,
+    probe: probe(WHOLE_CHAIN, `${HARNESS_LIB}production-imports.ts`, HARNESS_MODULES),
+  },
+  {
+    clause: 'alone holds that relation',
+    path: `${HARNESS_CHECKS}boundaries-chain.test.ts`,
+    probe: probe(WHOLE_CHAIN, `${HARNESS_LIB}production-imports.ts`, HARNESS_MODULES),
+  },
+  {
+    clause: 'held by the types alone',
+    path: `${HARNESS_LIB}planted-population.ts`,
+    probe: probe(
+      /^type PlantedMember = readonly \[MemberDir, Role, Fields\?\];$/mu,
+      `${HARNESS_LIB}planted-population.ts`,
+      HARNESS_PROBE_ROOTS,
+    ),
   },
   {
     clause: 'The one owner of starting a child process',

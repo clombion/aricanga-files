@@ -12,7 +12,8 @@
  * - a span with no file suffix that is no listed path resolves as a named value (a lint rule id, an
  *   effect kind) when held code or config outside the checks quotes it as a string, or is the id of
  *   a rule the locked oxlint knows (`node/no-process-env`);
- * - `ADR-NNNN` names a decision record under `docs/roadmap/decisions/`;
+ * - `ADR-NNNN` names a decision record under `docs/roadmap/decisions/`, and a decision is cited by
+ *   its ADR, never by a record outside the repository (an audit, a plan's id, a verification round);
  * - in a shell fence, a locked tool runs through `pnpm exec` or `pnpm run`, never bare and never
  *   through an unlocked runner.
  *
@@ -21,7 +22,7 @@
 
 import { Accepted, Exemptions, site } from '#lint-rules/exemptions.ts';
 import { Doc, currentSpans, currentText, markdownDocs } from '#lib/docs.ts';
-import { adrProblems, key, linkProblems, spanProblems } from './doc-references.resolve.ts';
+import { adrProblems, citationProblems, key, linkProblems, spanProblems } from './doc-references.resolve.ts';
 import { describe, test } from 'vitest';
 import { installedPaths, oxlintRuleIds, quotedValues } from './doc-references.installed.ts';
 import { lockedBinaries, repoTasks } from '#lib/repo-tasks.ts';
@@ -76,10 +77,10 @@ describe('the repository', () => {
     expect(SPANS_EXEMPT.unexemptedBy(found, key)).toStrictEqual([]);
   });
 
-  test('every ADR named has its record', async ({ expect }) => {
+  test('every decision cited is an ADR with its record', async ({ expect }) => {
     expect.hasAssertions();
     const [files, lines] = await Promise.all([tracked(), currentText()]);
-    const found = lines.flatMap((line) => adrProblems(line, files));
+    const found = [...lines.flatMap((line) => adrProblems(line, files)), ...lines.flatMap((line) => citationProblems(line))];
     expect(ADRS_EXEMPT.unexemptedBy(found, key)).toStrictEqual([]);
   });
 
@@ -184,6 +185,16 @@ describe('the ADR check', () => {
     const files = ['docs/roadmap/decisions/0007-system-io-algebra.md'];
     const line = { line: 1, path: 'docs/planted.md', text: 'See ADR-0007 and ADR-0042.' };
     expect(adrProblems(line, files).map((problem) => problem.reference)).toStrictEqual(['ADR-0042']);
+  });
+
+  test.for([
+    ['an audit', "The rule is the user's answer on card A of audit js261126.", ['audit js261126']],
+    ['a finding and a plan id', 'Fixed by js261126-30 (F1b2-R20).', ['js261126-30', 'F1b2-R20']],
+    ['a card, a verification round and a plan', 'By the card D-P5-1 (verif-p5) of the 1b plan.', ['card D-P5-1', 'verif-p5', '1b plan']],
+    ['an ADR', 'The rule is ADR-0009, as a plan decided it.', []],
+  ] as const)('sees a decision cited by %s outside the repository, and lets an ADR through', ([, text, cited], { expect }) => {
+    expect.hasAssertions();
+    expect(citationProblems({ line: 1, path: 'docs/planted.md', text }).map((problem) => problem.reference)).toStrictEqual(cited);
   });
 
   test('passes an exempted reference and fails a stale exemption', ({ expect }) => {

@@ -1,7 +1,8 @@
 /**
  * What the `doc-references` check resolves a reference against, and the problems of each kind of
- * reference: links and anchors, backticked paths, packages, named values and tasks, and ADRs (a
- * shell fence's locked tools are `doc-references.fences.ts`).
+ * reference: links and anchors, backticked paths, packages, named values and tasks, ADRs, and a
+ * decision cited by a record outside the repository (a shell fence's locked tools are
+ * `doc-references.fences.ts`).
  */
 
 import { Accepted, site } from '#lint-rules/exemptions.ts';
@@ -27,6 +28,11 @@ const SUFFIXES = new Accepted([
 ]);
 const DECISIONS = 'docs/roadmap/decisions/';
 const ADR = /\bADR-(?<number>\d{4})\b/gu;
+/**
+ * A citation of a decision recorded outside the repository: an audit, its findings and cards, a
+ * plan's ids, a verification round. The decisions are the ADRs (AGENTS.md); current text cites one.
+ */
+const CITATION = /\b(?:audit js\d{6}|js\d{6}-[A-Z0-9]+|card [A-Z]+-[\w-]+|F1b2?-[A-Z][\w-]*|verif-p\d+|1b plan|plan D\d+)\b/gu;
 const PNPM_RUN = /\bpnpm run (?<task>[\w:.-]+)/gu;
 /** A scoped package specifier, with or without a subpath (`@solidjs/web`). */
 const PACKAGE = /^(?<name>@[\w.-]+\/[\w.-]+)(?:\/.*)?$/u;
@@ -238,5 +244,20 @@ function adrProblems(line: Prose, files: readonly string[]): readonly Unresolved
   return found;
 }
 
+/**
+ * Each citation of a decision recorded outside the repository (`CITATION`): the decision a rule rests
+ * on is cited by its ADR.
+ *
+ * @param {Prose} line - A line of current text.
+ * @returns {readonly Unresolved[]} One problem per citation.
+ */
+function citationProblems(line: Prose): readonly Unresolved[] {
+  const found: Unresolved[] = [];
+  for (const [reference] of line.text.matchAll(CITATION)) {
+    found.push({ line: line.line, path: line.path, problem: 'cites a decision outside the repository: cite its ADR', reference });
+  }
+  return found;
+}
+
 export type { Resolver, Unresolved };
-export { adrProblems, key, linkProblems, spanProblems };
+export { adrProblems, citationProblems, key, linkProblems, spanProblems };

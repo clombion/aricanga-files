@@ -1,10 +1,9 @@
 /**
  * The whole chain's readings of a production module and of its project's files
- * (`production-imports.ts`): the forms it cannot read (V3, the user's answer on card A of audit
- * js261126), refused where they stand — an `import.meta` member outside `ADMITTED_META`, an `import()`
- * whose specifier is not a literal (card D-P5-1: a wrapped, asserted, folded or conditional literal
+ * (`production-imports.ts`): the forms it cannot read (ADR-0009), refused where they stand — an `import.meta` member outside `ADMITTED_META`, an `import()`
+ * whose specifier is not a literal (a wrapped, asserted, folded or conditional literal
  * included, which Vite bundles, and any computed one), a specifier with a query, a specifier only a
- * pattern declaration answers (F1b2-R1-V1) — and the held file a program's file stands for under the
+ * pattern declaration answers — and the held file a program's file stands for under the
  * declaration rule. Loading that is not `import` syntax stays unread: `createRequire(…)(path)`, a
  * `Worker` by path, an installed loader handed a path (none in the repository).
  */
@@ -86,8 +85,7 @@ function metaForm(node: Node): string | undefined {
 }
 
 /**
- * What the refusal of a specifier no file answers says: the four ways none does (the user's decision
- * F1b2-C3). A specifier only a pattern declaration answers is one: the session declares every file a
+ * What the refusal of a specifier no file answers says: the four ways none does (ADR-0009). A specifier only a pattern declaration answers is one: the session declares every file a
  * module can name.
  */
 const NO_FILE =

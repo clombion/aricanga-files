@@ -40,7 +40,7 @@ function levelOf(setting: unknown): Level | undefined {
 }
 
 /**
- * The level a project lint rule takes over a population (js261126-E): error, and the mechanics rule
+ * The level a project lint rule takes over a population: error, and the mechanics rule
  * off where the population gives it no mechanics module, since it holds nothing without its files.
  *
  * @param {string} rule - The rule's configured name.

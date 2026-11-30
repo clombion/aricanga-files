@@ -1,4 +1,4 @@
-/** The whole chain's planted forms (F1b2-R1): the plants of every form, spelling and importer kind, each importer with what the chain finds there; its cases are in `boundaries-cases.plants.ts`. */
+/** The whole chain's planted forms (ADR-0009): the plants of every form, spelling and importer kind, each importer with what the chain finds there; its cases are in `boundaries-cases.plants.ts`. */
 
 import path from 'node:path';
 
@@ -58,7 +58,7 @@ const LOADED_FORMS: readonly (readonly [string, string, string, string])[] = [
 ];
 
 /**
- * The arguments of an `import()` whose specifier is not a literal, by name (card D-P5-1): those Vite
+ * The arguments of an `import()` whose specifier is not a literal, by name (ADR-0009): those Vite
  * bundles (wrapped, asserted, folded, conditional literals), a substituted template, and the computed
  * ones; each planted in a module of its own, refused by the argument's text.
  */
@@ -76,7 +76,7 @@ const COMPUTED_IMPORTS: readonly (readonly [string, string])[] = [
   ['identifier_import', 'where'],
 ];
 
-/** The texts of the forms the scan cannot read in a production module, by name (V3, js261126-A). */
+/** The texts of the forms the scan cannot read in a production module, by name (ADR-0009). */
 const UNREAD_FORMS: readonly (readonly [string, string])[] = [
   ...['raw', 'url', 'worker', 'inline', 'no-inline', 'sharedworker', 'init', 'worker&url'].map(
     (query) => [`query_${query.replaceAll(/\W/gu, '_')}`, `import r from './__chain_query.ts?${query}';\nexport const a = r;\n`] as const,
@@ -119,7 +119,7 @@ function loadedForm([name, text, target, file]: readonly [string, string, string
   ];
 }
 
-/** The whole chain's planted forms (F1b2-R1): every form, every spelling, every importer kind. */
+/** The whole chain's planted forms: every form, every spelling, every importer kind. */
 const FORM_PLANTS: readonly ChainPlant[] = [
   ...LOADED_FORMS.flatMap((form) => loadedForm(form)),
   ...UNREAD_FORMS.map(([name, text]) => ({ path: `${SANDBOX}src/__chain_${name}.ts`, refused: true, text }) as const),

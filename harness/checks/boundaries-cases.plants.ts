@@ -1,4 +1,4 @@
-/** The whole chain's planted cases (F1b2-R1), after its forms (`boundaries-chain.plants.ts`): each importer with what the chain finds there, the files its scan serves besides, and the members they sit in. */
+/** The whole chain's planted cases (ADR-0009), after its forms (`boundaries-chain.plants.ts`): each importer with what the chain finds there, the files its scan serves besides, and the members they sit in. */
 
 import { FORM_PLANTS, FOUNDATION, MODULE, SANDBOX, SCRIPT } from './boundaries-chain.plants.ts';
 import type { ChainPlant } from './boundaries-chain.plants.ts';
@@ -135,7 +135,7 @@ const CHAIN: readonly ChainPlant[] = [
   { passes: true, path: `${FOUNDATION}src/__chain_clash.ts`, text: "import { v } from 'chain-clash';\nexport const a = v;\n" },
   { path: `${FOUNDATION}src/__chain_clash.d.ts`, text: "declare module 'chain-clash' {\n  export const v: number;\n}\n" },
   { path: `${FOUNDATION}test/__chain_clash.d.ts`, text: "declare module 'chain-clash' {\n  export const v: number;\n}\n" },
-  // What no file answers, and what only a bundler reads (F1b2-C3).
+  // What no file answers, and what only a bundler reads.
   ...[
     'chain-styled/gone.css',
     'chain-styled/conditional.css',
@@ -186,7 +186,7 @@ const CHAIN: readonly ChainPlant[] = [
   },
 ];
 
-/** How the refusal of a specifier no file answers begins: the four ways none does (the user's decision F1b2-C3). */
+/** How the refusal of a specifier no file answers begins: the four ways none does (ADR-0009). */
 const FOUR_WAYS =
   'a specifier no file answers (an absent package, a file its package does not export, a file offered only under a condition TypeScript does not apply, a route only the bundler knows)';
 

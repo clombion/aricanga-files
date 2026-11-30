@@ -103,7 +103,8 @@ list.
 - **Holds:** a relative link names a listed file or directory and its anchor a heading of that
   file; a backticked path names a listed file or directory (from the root, from the doc's folder,
   or as the tail of a listed path), an installed `node_modules/` path or package; `pnpm run <task>`
-  names a root script; `ADR-NNNN` names a decision record; a shell fence runs a locked tool (each
+  names a root script; `ADR-NNNN` names a decision record, and a decision is cited by its ADR, never
+  by an audit, a plan's id or a verification round; a shell fence runs a locked tool (each
   binary the root manifest's dependencies install, `lockedBinaries`) through `pnpm exec` or
   `pnpm run`.
 - **Owner:** `harness/lib/docs.ts` reads current text; `harness/checks/doc-references.test.ts`
@@ -111,7 +112,8 @@ list.
 - **Write it:** reference what exists. A reference written before its target exists is an entry
   of the check's exemption list with its reason; it fails as stale once the target lands.
 - **Planted test:** a missing file, a missing anchor, a missing package, an unknown task, an ADR
-  with no record and a bare or unlocked tool in a shell fence each fail; a placeholder span, a
+  with no record, a decision cited outside the repository and a bare or unlocked tool in a shell
+  fence each fail; a placeholder span, a
   path from the doc's folder and a tail path pass.
 - **No-op when:** never.
 
@@ -142,7 +144,7 @@ list.
 ## one-claims: Every claim of a single owner is registered and holds
 
 - **Holds:** every clause of current text claiming a single owner (`the one owner`, `nowhere else`,
-  `stated once`) is registered in `CLAIMS` with a probe, and the probe matches in the owner and in
+  `stated once`, `alone holds`, `held by … alone`) is registered in `CLAIMS` with a probe, and the probe matches in the owner and in
   no other held TypeScript file in its scope: under its path prefixes, or among the harness's
   modules (`harnessModules`, asked of the population).
 - **Owner:** `harness/lib/claims.ts`.

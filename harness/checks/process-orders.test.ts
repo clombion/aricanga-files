@@ -34,8 +34,8 @@ const UNREAD = 'the child ended before reading all of its input';
 type Given = Readonly<{ cwd: string; timeoutMs: number; input?: string }>;
 
 /**
- * How each order ends, by the state of F1b2-R26 it is a member of: written from the states, never by
- * the expression under test.
+ * How each order ends, by the state of a bounded run it is a member of: written from the states,
+ * never by the expression under test.
  *
  * @param {string} order - The order's name.
  * @returns {Readonly<Record<string, unknown>>} The end the state says, but its command.

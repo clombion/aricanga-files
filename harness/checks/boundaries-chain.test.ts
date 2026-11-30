@@ -1,8 +1,7 @@
 /**
  * The whole chain of the module boundaries (the `boundaries` check, `boundaries.test.ts`): no production module imports a non-production one.
  *
- * The whole chain (`harness/lib/production-imports.ts`, the user's decisions on card C of audit
- * js261125 and card A of audit js261126): the file list of a TypeScript project rooted at the
+ * The whole chain (`harness/lib/production-imports.ts`, ADR-0009): the file list of a TypeScript project rooted at the
  * production modules holds no held non-production module, so a production module reaches test
  * support or test infrastructure by no form and through no chain of imports, within a member or
  * across members, the harness's and the root configuration modules included; a form the scan cannot

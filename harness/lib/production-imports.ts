@@ -1,24 +1,24 @@
 /**
- * The whole-chain half of the import boundaries (card C of audit js261125, the user's decision): a
+ * The whole-chain half of the import boundaries (ADR-0009): a
  * production module imports no non-production module (`isProduction`), by any form, within its
  * member or across members, the harness's production modules included. By induction, nothing a
  * production module reaches through TypeScript modules is test support or test infrastructure; a file
  * the session declares by rule (a stylesheet, a file with no extension) is an empty module there, so
- * what it names in turn (a stylesheet's `@import`) is not read (verif-p5 P5-6, accepted by card A:
- * the verdict is the TypeScript project's file list).
+ * what it names in turn (a stylesheet's `@import`) is not read (ADR-0009: the verdict is the
+ * TypeScript project's file list).
  *
- * The verdict comes from the file list of a TypeScript project rooted at the production modules (T1,
- * the user's answer on card A of audit js261126): a held non-production file in it is the finding,
+ * The verdict comes from the file list of a TypeScript project rooted at the production modules
+ * (ADR-0009): a held non-production file in it is the finding,
  * named from each production module whose own project reaches it, so every form TypeScript loads is
  * one case, however it is spelt (a relative path, a `#` alias, an exported `./testing` subpath). The
- * project lists every file a module can name (F1b2-C3): untyped JavaScript (`allowJs`, one level into
+ * project lists every file a module can name: untyped JavaScript (`allowJs`, one level into
  * `node_modules`) and, while the session is `declaring`, each file TypeScript does not load itself (a
  * stylesheet, a file with no extension, held or installed); an installed file passes because it is
- * installed. In a production module the scan refuses what it cannot read (V3): an `import.meta` member
+ * installed. In a production module the scan refuses what it cannot read: an `import.meta` member
  * outside the admitted set (`chain-forms.ts`), a specifier with a query, an `import()` whose specifier is not a literal, a
  * specifier only a pattern declaration answers, and a specifier no file answers. A use the production
  * project cannot resolve but the scan's whole program answers only by test-support declarations is
- * reported as an import of each (the user's decisions FD1 and the R1 addition), under whatever
+ * reported as an import of each, under whatever
  * diagnostic the production project gives it; one it cannot resolve at all is refused. It rests on
  * `typescript/unstable/*`, and tracks it across 7.x.
  */
