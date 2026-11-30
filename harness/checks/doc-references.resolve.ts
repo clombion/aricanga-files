@@ -27,12 +27,16 @@ const SUFFIXES = new Accepted([
   '.txt',
 ]);
 const DECISIONS = 'docs/roadmap/decisions/';
-const ADR = /\bADR-(?<number>\d{4})\b/gu;
+const ADR = /\bADR-(?<number>\d{4})\b/giu;
 /**
- * A citation of a decision recorded outside the repository: an audit, its findings and cards, a
- * plan's ids, a verification round. The decisions are the ADRs (AGENTS.md); current text cites one.
+ * A citation of a decision recorded outside the repository, in any letter case: an audit or its
+ * year (`audit js261126`, `js261125`), a finding (`js261126-30`), a card or a verdict's id
+ * (`card D-P5-1`, `D-P5-1`, `R1-V1`), a plan's id (`F1b2-R20`, `FD3`, `plan D15`, the `1b plan`),
+ * a verification round (`verif-p5`, `verif-rev1`). The decisions are the ADRs (AGENTS.md); current
+ * text cites one. A citation in other words is not read.
  */
-const CITATION = /\b(?:audit js\d{6}|js\d{6}-[A-Z0-9]+|card [A-Z]+-[\w-]+|F1b2?-[A-Z][\w-]*|verif-p\d+|1b plan|plan D\d+)\b/gu;
+const CITATION =
+  /\b(?:audit js\d{6}|js\d{6}(?:-[A-Z0-9]+)?|card [A-Z]+-[\w-]+|[A-Z]-P\d+-\d+|R\d+-V\d+|F1b2?-[A-Z][\w-]*|FD\d+|verif-[\w-]+|1b plan|plan D\d+)\b/giu;
 const PNPM_RUN = /\bpnpm run (?<task>[\w:.-]+)/gu;
 /** A scoped package specifier, with or without a subpath (`@solidjs/web`). */
 const PACKAGE = /^(?<name>@[\w.-]+\/[\w.-]+)(?:\/.*)?$/u;

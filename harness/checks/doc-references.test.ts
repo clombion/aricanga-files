@@ -183,14 +183,17 @@ describe('the ADR check', () => {
   test('sees an ADR with no record and lets a recorded one through', ({ expect }) => {
     expect.hasAssertions();
     const files = ['docs/roadmap/decisions/0007-system-io-algebra.md'];
-    const line = { line: 1, path: 'docs/planted.md', text: 'See ADR-0007 and ADR-0042.' };
-    expect(adrProblems(line, files).map((problem) => problem.reference)).toStrictEqual(['ADR-0042']);
+    const line = { line: 1, path: 'docs/planted.md', text: 'See ADR-0007, ADR-0042 and adr-0043.' };
+    expect(adrProblems(line, files).map((problem) => problem.reference)).toStrictEqual(['ADR-0042', 'adr-0043']);
   });
 
   test.for([
     ['an audit', "The rule is the user's answer on card A of audit js261126.", ['audit js261126']],
     ['a finding and a plan id', 'Fixed by js261126-30 (F1b2-R20).', ['js261126-30', 'F1b2-R20']],
     ['a card, a verification round and a plan', 'By the card D-P5-1 (verif-p5) of the 1b plan.', ['card D-P5-1', 'verif-p5', '1b plan']],
+    ['a card or a verdict alone', 'Settled by D-P5-1 and R1-V1.', ['D-P5-1', 'R1-V1']],
+    ['a forced decision, an audit year and a named round', 'As FD3, js261125 and verif-rev1 had it.', ['FD3', 'js261125', 'verif-rev1']],
+    ['any letter case', 'Fixed by f1b2-r20, as Audit JS261126 found.', ['f1b2-r20', 'Audit JS261126']],
     ['an ADR', 'The rule is ADR-0009, as a plan decided it.', []],
   ] as const)('sees a decision cited by %s outside the repository, and lets an ADR through', ([, text, cited], { expect }) => {
     expect.hasAssertions();
