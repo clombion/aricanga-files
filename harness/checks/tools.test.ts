@@ -194,6 +194,12 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
   ['no command at all', "import { run } from './process.ts';\nawait run([], OPTIONS);\n", false],
 ];
 
+/** A check's dynamic imports of tools.ts, which hand it `toolOutcome`: how each reaches it, and its text. */
+const DYNAMIC_TOOLS: readonly (readonly [string, string])[] = [
+  ['a call of its import()', "await (await import('#lib/tools.ts')).toolOutcome('tsc', ['--noEmit'], { cwd: '.' });\n"],
+  ['its import() destructured', "const { toolOutcome: start } = await import('../lib/tools.ts');\nawait start('tsc', [], { cwd: '.' });\n"],
+];
+
 /** The planted modules tsc reads beside the repository's tools.ts: what each imports, and whether tsc refuses it. */
 const PLANTED_IMPORTS: Readonly<Record<string, string>> = {
   'bin.ts': "import { bin } from 'TOOLS';\nexport const path: string = bin('oxlint');\n",
@@ -246,6 +252,19 @@ describe('the spawn check', () => {
     expect.hasAssertions();
     expect(isEmpty(spawnsIn('harness/lib/planted.ts', text, BINS))).toBe(!refused);
   });
+
+  test.for(DYNAMIC_TOOLS)(
+    'refuses a check toolOutcome through %s, a dynamic import of tools.ts, and lets a library module import it',
+    ([, text]: readonly [string, string], { expect }) => {
+      expect.hasAssertions();
+      expect([spawnsIn('harness/checks/planted.test.ts', text, BINS), spawnsIn('harness/lib/planted.ts', text, BINS)]).toStrictEqual([
+        [
+          "harness/checks/planted.test.ts:1: imports tools.ts dynamically in a check, which hands over toolOutcome, the scripts' run: import tool, whole or Project by name",
+        ],
+        [],
+      ]);
+    },
+  );
 
   test('lets tools.ts spawn, and names each site by its line', ({ expect }) => {
     expect.hasAssertions();

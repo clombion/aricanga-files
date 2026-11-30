@@ -11,15 +11,17 @@
  * dynamic `import()` of process.ts, which hands its runner over where the lint's refusal of an import
  * of `run` (`import-boundaries.ts`) does not read, or of a specifier that is no literal (a name, a
  * joined path), which may be process.ts: in the harness's code an `import()` names its module by a
- * literal, as the whole chain holds a production module's (`chain-forms.ts`).
+ * literal, as the whole chain holds a production module's (`chain-forms.ts`); and, in a check, a
+ * dynamic `import()` of tools.ts, which hands over `toolOutcome`, the scripts' run, where the lint's
+ * refusal of it to the checks does not read.
  */
 
 import type { CallExpression, Node, SourceFile } from 'typescript/unstable/ast';
+import { HARNESS_CHECKS, HARNESS_LIB } from '#lib/test-globs.ts';
 import { boundArrays, commandWords, literal, wordsProblem } from './spawns.words.ts';
 import { chain, importsFrom, nodes, parse } from '#lib/ts-source.ts';
 import { isCallExpression, isTemplateExpression } from 'typescript/unstable/ast/is';
 import { Accepted } from '#lint-rules/exemptions.ts';
-import { HARNESS_LIB } from '#lib/test-globs.ts';
 import { SyntaxKind } from 'typescript/unstable/ast';
 import { harnessModules } from '#lib/holders.ts';
 import { lockedBinaries } from '#lib/repo-tasks.ts';
@@ -51,6 +53,9 @@ const RAW_RUNNERS = new Accepted(['run']);
 
 /** process.ts' file name, the last segment of every specifier that names it. */
 const PROCESS_FILE = 'process.ts';
+
+/** tools.ts' file name, the last segment of every specifier that names it. */
+const TOOLS_FILE = 'tools.ts';
 
 /** The specifiers process.ts is imported by. */
 const PROCESS = new Accepted(['./process.ts', '#lib/process.ts']);
@@ -122,12 +127,14 @@ function importsOf(file: SourceFile, module: string): readonly string[] {
 
 /**
  * What a dynamic `import()` hands over that the lint does not read: process.ts, by any specifier
- * naming it, or a module the scan cannot name, its specifier no literal; undefined for any other call.
+ * naming it; tools.ts, in a check, whose `toolOutcome` the lint refuses to the checks; or a module the
+ * scan cannot name, its specifier no literal; undefined for any other call.
  *
  * @param {CallExpression} call - The call.
+ * @param {string} path - The importing module's path.
  * @returns {string | undefined} The problem, or undefined.
  */
-function importProblem(call: CallExpression): string | undefined {
+function importProblem(call: CallExpression, path: string): string | undefined {
   if (call.expression.kind !== SyntaxKind.ImportKeyword) {
     return undefined;
   }
@@ -135,9 +142,11 @@ function importProblem(call: CallExpression): string | undefined {
   if (specifier === undefined) {
     return 'imports a module by a specifier that is no literal, which may be process.ts: name the module by a literal';
   }
-  return specifier.split('/').at(-LINE_BASE) === PROCESS_FILE
-    ? 'imports process.ts dynamically: run a command through tools.ts'
-    : undefined;
+  const file = specifier.split('/').at(-LINE_BASE);
+  if (file === TOOLS_FILE && path.startsWith(HARNESS_CHECKS)) {
+    return "imports tools.ts dynamically in a check, which hands over toolOutcome, the scripts' run: import tool, whole or Project by name";
+  }
+  return file === PROCESS_FILE ? 'imports process.ts dynamically: run a command through tools.ts' : undefined;
 }
 
 /**
@@ -163,7 +172,7 @@ function spawnsIn(path: string, text: string, bins: ReadonlySet<string>): readon
     if (!isCallExpression(node)) {
       return [];
     }
-    const problem = importProblem(node) ?? callProblem(node, reading);
+    const problem = importProblem(node, path) ?? callProblem(node, reading);
     return problem === undefined ? [] : [`${path}:${lineOf(node.expression.end)}: ${problem}`];
   });
 }
