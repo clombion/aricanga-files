@@ -9,7 +9,7 @@ import { describe, test } from 'vitest';
 /** A count no entry may hold. */
 const BELOW_ONE = 0;
 
-/** The one finding a planted counted entry allows. */
+/** The finding a planted counted entry allows. */
 const ONCE = 1;
 
 describe('an exemption list', () => {

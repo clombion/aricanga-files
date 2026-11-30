@@ -2,7 +2,7 @@ import { describe, test } from 'vitest';
 import { InkRuntime } from '#src/ink/ink-runtime';
 import type { InkStory } from '#src/ink/ink-runtime';
 
-/** The index of the one choice the double offers. */
+/** The index of the choice the double offers. */
 const FIRST = 0;
 
 /**

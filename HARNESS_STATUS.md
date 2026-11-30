@@ -12,7 +12,7 @@ Whether this project implements each check of [harness.md](harness.md). A status
 |---|---|---|---|---|---|
 | agent-environment | An agent works in its own folder and runs only locked tools | implemented | `AGENTS.md` | | |
 | boundaries | The module boundaries hold under oxlint, and no production module imports a non-production one | implemented | `harness/checks/boundaries.test.ts`, `harness/checks/boundaries-chain.test.ts`, `harness/lib/production-imports.ts` | | |
-| browser-leaks | No page is left open and no pointer is left down between browser tests | not implemented | | no-op/not relevant | surface probe `browser-tests`: the characterisation suite is the only browser suite, and each fixture runs in a page Playwright opens and closes per test |
+| browser-leaks | No page is left open and no pointer is left down between browser tests | not implemented | | no-op/not relevant | surface probe `browser-tests`: the characterisation suite is the browser suite, and each fixture runs in a page Playwright opens and closes per test |
 | build-check | The gate builds every held Vite app in check mode | implemented | `harness/checks/build-check.test.ts` | | |
 | clones | No copied code, and jscpd scans every listed file | implemented | `harness/checks/clones.test.ts` | | |
 | closed-domains | Every closed set is read totally, read through its own entries and declared once (closedworld shape rules) | implemented | `harness/lint-rules/rules/total-reads.ts`, `harness/lint-rules/rules/own-keys.ts`, `harness/checks/declared-sets.test.ts` | | |
@@ -45,7 +45,7 @@ Whether this project implements each check of [harness.md](harness.md). A status
 | mutation-testing | A mutant of each owner is killed by a test | planned | | | Stryker over the kernel, once the view layer lands |
 | network-guard | A test cannot reach another host | implemented | `harness/checks/network-guard.test.ts` | | |
 | node-floor | The Node running the suite meets the declared floor | implemented | `harness/checks/node-floor.test.ts` | | |
-| one-claims | Every claim of a single owner is registered and holds | implemented | `harness/checks/one-claims.test.ts` | | |
+| one-claims | Every claim the census reads is registered, and its holder holds it; other wordings are not read | implemented | `harness/checks/one-claims.test.ts` | | |
 | owner-registry | Each guarded API is used only by its owner | implemented | `harness/checks/owner-registry.test.ts` | | |
 | oxlint-config | oxlint's configuration is the population's, and oxlint lints exactly the held lintable files | implemented | `harness/checks/oxlint-config.test.ts` | | |
 | owners-flat | Solid's owners and roots stay flat over three redraws | planned | | | Phase 3 Step 3: the first mounted experience |

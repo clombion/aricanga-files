@@ -10,7 +10,7 @@ const SETTER = /^set[A-Z]/u;
 const FUNCTIONS = new Accepted<string>(['ArrowFunctionExpression', 'FunctionExpression']);
 
 /**
- * The single call an effect function's body makes, if that is all it does.
+ * The call an effect function's body makes, if that is all it does.
  * @param {Node} fn - The effect's function.
  * @returns {Node | undefined} The call, or undefined when the body does more or something else.
  */

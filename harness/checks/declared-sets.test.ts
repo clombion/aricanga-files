@@ -30,7 +30,7 @@ const PLANTS: readonly (readonly [string, string])[] = [
   ['packages/systems/__sets_restated.ts', "export type Status = 'read' | 'sent' | 'delivered';\n"],
 ];
 
-/** The one restatement among the plants: the owner's set, and the second alias that writes it out again. */
+/** The restatement among the plants: the owner's set, and the second alias that writes it out again. */
 const RESTATED = [['packages/foundation/src/__sets_owner.ts#Receipt', 'packages/systems/__sets_restated.ts#Status']];
 
 describe('closed sets of words', () => {

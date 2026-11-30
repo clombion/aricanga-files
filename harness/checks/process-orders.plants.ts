@@ -240,7 +240,7 @@ const CHILD_ORDERS: Scripted<readonly Step[]> = new Scripted<readonly Step[]>(
 );
 
 /**
- * The child a stood-in `spawn` call starts: the one playing the order its command names.
+ * The child a stood-in `spawn` call starts: the child playing the order its command names.
  *
  * @param {readonly unknown[]} args - The call's arguments, the command first.
  * @returns {PlayedChild} The child.

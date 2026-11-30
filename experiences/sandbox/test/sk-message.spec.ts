@@ -75,7 +75,7 @@ test.describe('sk-message', () => {
         document.querySelector('sk-message')?.show({ text: 'updated' });
       });
       await expect(message.locator('p[part="bubble"]')).toHaveText('updated');
-      // The node rendered before the update is the one showing the new text.
+      // The node rendered before the update is the node showing the new text.
       const kept = await bubble.evaluate((node: Readonly<Pick<Node, 'isConnected' | 'textContent'>>) => [
         node.isConnected,
         node.textContent,

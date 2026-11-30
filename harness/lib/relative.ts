@@ -1,4 +1,4 @@
-/** A path relative to a given root, in POSIX form: the one conversion every report reader uses. */
+/** A path relative to a given root, in POSIX form: the conversion every report reader uses. */
 
 import path from 'node:path';
 

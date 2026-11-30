@@ -1,7 +1,7 @@
 /*
  * The readers a system parses its inbound values with: a player command and a restored state arrive
  * untyped, and each system turns them into its own closed types or refuses them, naming the value
- * and itself (ADR-0007). Every reader refuses through the one error, so a refusal reads alike
+ * and itself (ADR-0007). Every reader refuses through the same error, so a refusal reads alike
  * whichever system or field made it.
  */
 

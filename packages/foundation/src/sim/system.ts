@@ -12,7 +12,7 @@ import type { SystemId } from './snapshot';
  */
 interface System<TState, TCommand extends Command, TEffect extends Effect, TViewModel> {
   readonly id: string;
-  /** Ink tag keys this system claims — the single source of truth for routing. */
+  /** Ink tag keys this system claims — the source of truth for routing. */
   readonly tags: readonly string[];
   /** Deterministic initial state. */
   readonly init: (seed: number) => TState;
@@ -22,12 +22,12 @@ interface System<TState, TCommand extends Command, TEffect extends Effect, TView
   readonly view: (state: TState, render: RenderContext) => TViewModel;
   /**
    * Parse an inbound player command: one of this system's own commands, or refused with an
-   * `InputRefusedError` naming the value and the system. The one way a command reaches `reduce`.
+   * `InputRefusedError` naming the value and the system. This is how a command reaches `reduce`.
    */
   readonly parseCommand: (value: unknown) => TCommand;
   /**
    * Parse a state read back from a save or a `restored` resume: this system's state, or refused
-   * with an `InputRefusedError`. The one way a state from outside reaches the registry.
+   * with an `InputRefusedError`. This is how a state from outside reaches the registry.
    */
   readonly parseState: (value: unknown) => TState;
 }
@@ -61,7 +61,7 @@ interface Owned {
 }
 
 /**
- * Read back a value the erased registry holds, typed by the system that produced it: the one place a
+ * Read back a value the erased registry holds, typed by the system that produced it: where a
  * system's state or view regains its type. The registry stores each system's values under its id and
  * hands them only to that system, so a matching id is the proof; a mismatch throws.
  *

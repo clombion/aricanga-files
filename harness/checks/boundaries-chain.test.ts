@@ -11,7 +11,7 @@
  * cannot read, or one no file answers), and a specifier no file answers with the four ways none
  * does. A file the session declares by rule (a stylesheet) is an empty module, so what it names in
  * turn is not read. The planted chain holds every form, importer kind and case of the relation it
- * reads, each importer with what the chain finds there. It alone holds that relation.
+ * reads, each importer with what the chain finds there. It holds that relation.
  *
  * Its scans run TypeScript synchronously, so they sit in a file of their own, apart from the
  * boundary lint's planted oxlint runs.

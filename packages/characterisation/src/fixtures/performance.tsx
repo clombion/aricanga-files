@@ -92,7 +92,7 @@ function measured(setStore: Write): Timing {
 }
 
 /**
- * Refuse a run whose last update did not leave every message and the one appended.
+ * Refuse a run whose last update did not leave every message and the appended one.
  * @param {number} count The rows the list held after the last update.
  */
 function checkRows(count: number): void {

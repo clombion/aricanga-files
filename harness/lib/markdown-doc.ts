@@ -113,14 +113,14 @@ class Doc {
   }
 
   /**
-   * Every line outside the fences, without its code spans and HTML comments.
+   * Every line outside the fences, its code spans kept, without its HTML comments.
    *
    * @returns {readonly Prose[]} The lines.
    */
-  public prose(): readonly Prose[] {
+  public written(): readonly Prose[] {
     return this.outside()
       .filter(([, text]: Numbered) => text.trim() !== '')
-      .map(([line, text]: Numbered) => ({ line, path: this.path, text: withoutSpans(text).replaceAll(HTML_COMMENT, '') }));
+      .map(([line, text]: Numbered) => ({ line, path: this.path, text: text.replaceAll(HTML_COMMENT, '') }));
   }
 
   /**

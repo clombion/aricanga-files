@@ -19,7 +19,7 @@ interface State {
   readonly messages: readonly Message[];
 }
 
-/** A store and the one function that writes it. */
+/** A store and the function that writes it. */
 interface Adapter {
   readonly messages: () => readonly Message[];
   readonly apply: (snapshot: Snapshot) => void;

@@ -237,7 +237,7 @@ function within(node: Node, boundary: (candidate: Node) => boolean): boolean {
  * Whether a node holds no runtime value: it is or sits in a type, a type alias or interface
  * declaration, or an import or export declaration. A heritage clause's expression is a type node
  * (`ExpressionWithTypeArguments`), so a call in a class's `extends` reads as a type here, as it did in
- * each walk this one replaced. The one answer every scan of
+ * each walk this one replaced. The answer every scan of
  * runtime uses and words reads.
  *
  * @param {Node} node - The node.

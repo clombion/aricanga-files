@@ -18,8 +18,8 @@ the names of `solid-js` the rules read, typed by Solid's own declarations, so th
 a name Solid does not export.
 
 The folder also holds two owners the whole harness imports from here, because a rule loaded by
-oxlint resolves only `#lint-rules/…`: `globs.ts`, the one matcher of tool globs, and
-`exemptions.ts` with its `exemptions/` modules, the one exemption owner (ADR-0006, "Live
+oxlint resolves only `#lint-rules/…`: `globs.ts`, the matcher of tool globs, and
+`exemptions.ts` with its `exemptions/` modules, the exemption owner (ADR-0006, "Live
 exemptions"), through which every list a rule consults is declared.
 
 | Rule | Holds |
@@ -38,7 +38,7 @@ exemptions"), through which every list a rule consults is declared.
 | `aricanga/store-owner` | createStore and reconcile only in the snapshot adapter (the `owners` globs). |
 | `aricanga/style-prop` | No style prop in JSX; set dynamic values with a class or a ref. |
 | `aricanga/sync-parts` | No async, await, promise, .then or <Loading> in a component module. |
-| `aricanga/test-expect` | A test asserts with its context's expect, never the one vitest exports. |
+| `aricanga/test-expect` | A test asserts with its context's expect, never vitest's exported expect. |
 | `aricanga/total-reads` | A closed set is read through a total table or an exhaustive switch, not a chain or an inline list. |
 | `aricanga/view-imports` | A view module imports no reduce, no effect type and no model module. |
 | `aricanga/vm-prop` | A component takes a single undestructured props with exactly one prop, vm. |

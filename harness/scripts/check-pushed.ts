@@ -1,6 +1,6 @@
 /**
  * The pre-push hook: refuse a pushed range holding a `fixup!`, `squash!` or `amend!` commit. It reads
- * the repository it runs in, the one git invoked the hook for.
+ * the repository it runs in, the repository git invoked the hook for.
  */
 
 import { complain, standardInput } from '#lib/output.ts';

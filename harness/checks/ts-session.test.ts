@@ -1,5 +1,5 @@
 /**
- * The one TypeScript session serves what is mounted now: a path while some live mount holds it, as
+ * The TypeScript session serves what is mounted now: a path while some live mount holds it, as
  * the latest of them gives it, a directory while it holds such a path, and a path mounted again or a
  * real file overlaid for one run (`overlaying`) then released as it is now, though TypeScript's server
  * caches what it read. The

@@ -47,7 +47,7 @@ const PLANTED: Readonly<Record<string, string>> = {
   'packages/core/src/index.ts': 'export const a = 1;\n',
 };
 
-/** The section knip's report gives the orphan, the one thing the orphan adds to a run's report. */
+/** The section knip's report gives the orphan, all that the orphan adds to a run's report. */
 const ORPHAN_SECTION = `Unused files (1)\n${ORPHAN}\n`;
 
 /**

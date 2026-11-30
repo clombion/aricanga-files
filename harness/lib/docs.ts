@@ -1,5 +1,5 @@
 /**
- * The one reader of the repository's prose: Markdown structure, and the comments of code.
+ * The reader of the repository's prose: Markdown structure, and the comments of code.
  *
  * "Current text" is what describes the project as it is: the held Markdown files and those under
  * the roadmap (`ROADMAP`), except the history files; the comments of every held TypeScript or
@@ -15,7 +15,7 @@ import type { Prose, Span } from './markdown-text.ts';
 import { TYPESCRIPT, textOf, textsOf } from './source-files.ts';
 import { comments, parse } from './ts-source.ts';
 import { heldFiles, population } from './scope.ts';
-import { spansOf, withoutSpans } from './markdown-text.ts';
+import { spansOf, unspanned } from './markdown-text.ts';
 import { Doc } from './markdown-doc.ts';
 import type { Population } from './scope.ts';
 import { Prefixes } from '#lint-rules/exemptions.ts';
@@ -186,16 +186,27 @@ async function codeLines(): Promise<readonly (readonly [string, readonly Comment
 }
 
 /**
+ * Every line of current text as written, its code spans kept: a reader of a word written as a span
+ * (the claims census's reserved form) reads this.
+ *
+ * @returns {Promise<readonly Prose[]>} The lines.
+ */
+async function writtenText(): Promise<readonly Prose[]> {
+  const [docs, commented] = await Promise.all([markdownDocs(), codeLines()]);
+  return [
+    ...docs.flatMap((doc) => doc.written()),
+    ...commented.flatMap(([path, lines]) => lines.map(([line, text]: CommentLine) => ({ line, path, text }))),
+  ];
+}
+
+/**
  * Every line of current text, with code spans removed.
  *
  * @returns {Promise<readonly Prose[]>} The lines.
  */
 async function currentText(): Promise<readonly Prose[]> {
-  const [docs, commented] = await Promise.all([markdownDocs(), codeLines()]);
-  return [
-    ...docs.flatMap((doc) => doc.prose()),
-    ...commented.flatMap(([path, lines]) => lines.map(([line, text]: CommentLine) => ({ line, path, text: withoutSpans(text) }))),
-  ];
+  const written = await writtenText();
+  return written.map((line: Prose) => unspanned(line));
 }
 
 /**
@@ -216,4 +227,4 @@ async function currentSpans(): Promise<readonly Span[]> {
 export { BlockError } from './block-error.ts';
 export { Doc } from './markdown-doc.ts';
 export type { Block, Link, Prose, Span } from './markdown-text.ts';
-export { codeComments, currentSpans, currentText, markdown, markdownDocs, markdownPaths };
+export { codeComments, currentSpans, currentText, markdown, markdownDocs, markdownPaths, writtenText };

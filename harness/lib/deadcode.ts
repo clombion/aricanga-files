@@ -37,7 +37,7 @@ const CONFIG_FLAG = '--config';
 
 /**
  * A knip invocation of the task, as a planted run makes it: the same words, its configuration the
- * planted file in place of the one the task names.
+ * planted file in place of the file the task names.
  *
  * @param {readonly string[]} args - The task's arguments.
  * @returns {readonly string[]} The planted run's arguments.
@@ -143,7 +143,7 @@ function strictnessProblems(rules: Readonly<Partial<Record<string, 'error'>>>, t
 
 /**
  * Every knip invocation of the deadcode task over a planted project of `files`, under `config`
- * written as its configuration: the one planted runner every check of knip uses.
+ * written as its configuration: the planted runner every check of knip uses.
  *
  * @param {readonly (readonly [string, string])[]} files - Each planted file's path and text, manifests included.
  * @param {PlantedKnipConfig} config - The configuration, written as JSON.

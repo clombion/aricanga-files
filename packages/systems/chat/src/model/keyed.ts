@@ -1,5 +1,5 @@
 /*
- * The one reader of chat's records keyed by chat id. A chat id is a word the story writes, so it can
+ * The reader of chat's records keyed by chat id. A chat id is a word the story writes, so it can
  * be any string, `toString` and `constructor` among them: a record is read through its own entries
  * only, never through its prototype.
  */

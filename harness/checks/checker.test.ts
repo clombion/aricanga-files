@@ -1,6 +1,6 @@
 /**
  * The scan's readers (a path it does not cover is refused, and a missing symbol has no name), the module
- * classifiers; the one statement of whether a declaration is the platform's is held by
+ * classifiers; the statement of whether a declaration is the platform's is held by
  * `checker-platform.test.ts`.
  */
 

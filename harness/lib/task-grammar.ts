@@ -1,5 +1,5 @@
 /**
- * The task grammar: the one reading of a task's or a hook's command. A script is split into its
+ * The task grammar: the reading of a task's or a hook's command. A script is split into its
  * commands on the shell's list and pipe operators (`&&`, `||`, `;`, `|`) outside quotes, and each
  * command is one of five forms, read from its words: `pnpm run <task>` (with any arguments it
  * forwards), a locked binary with its arguments, `node <script>`, `pnpm install` with flags alone
@@ -142,7 +142,7 @@ function outsideOf(command: string): { any: string; single: string } {
 
 /**
  * What a command holds that the grammar does not read: a command substitution outside single quotes;
- * a subshell, a background job (every `&` but the one of a `>&` redirection: dash, the `sh` pnpm
+ * a subshell, a background job (every `&` but that of a `>&` redirection: dash, the `sh` pnpm
  * and lefthook run, reads `&>` as `&` then `>`) or an escape outside any quotes.
  *
  * @param {string} command - The command.

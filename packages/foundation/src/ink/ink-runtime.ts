@@ -3,7 +3,7 @@ import { Story } from 'inkjs';
 import { parseTag } from '#src/sim/story';
 
 /*
- * Host-owned wrapper over inkjs — the single inkjs touchpoint (ADR-0007). The
+ * Host-owned wrapper over inkjs, the runtime's use of it (ADR-0007). The
  * runtime owns this; the kernel never reads ink. `name`/`data` are resolved into
  * the line text host-side (via injected fixtures); the four drain-class externals
  * are captured into `InkStep.externalCalls`, and `request_data` flips the step to

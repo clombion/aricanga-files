@@ -106,7 +106,7 @@ function ships(role: Role): boolean {
 
 /**
  * Whether a role's packages are test infrastructure: they exist only to test, so their modules are
- * test support and only a non-production module may import them. It is the one answer to "which
+ * test support and only a non-production module may import them. It is the answer to "which
  * members are test infrastructure"; no role or tier word decides it elsewhere.
  *
  * @param {Role} role - The role.

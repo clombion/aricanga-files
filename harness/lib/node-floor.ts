@@ -10,7 +10,7 @@ import { textOf } from './source-files.ts';
 /** A version as major, minor and patch. */
 type Version = readonly [number, number, number];
 
-/** A refusal of a version or a floor that is not written the one accepted way. */
+/** A refusal of a version or a floor that is not written the accepted way. */
 class FloorError extends Error {
   public override readonly name = 'FloorError';
 }

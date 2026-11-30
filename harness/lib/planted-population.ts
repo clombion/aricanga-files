@@ -11,9 +11,9 @@
  * is no role (a value widened past `Role`), and a name that is no string, are refused by the
  * population's own rule: alone, by the population's own refusal, its class and text as
  * `populationOf` throws them; beside a state of the lists, which are read before the population is
- * built, in the one refusal naming those states. The
+ * built, in a refusal naming those states. The
  * states that need the population (a member it leaves out, a plant it holds nowhere) are named when
- * it builds. Fields that are no object (`null`, widened past `Fields`) are held by the types alone:
+ * it builds. Fields that are no object (`null`, widened past `Fields`) are held by the types:
  * the check of their `aricanga` throws a `TypeError` on them.
  */
 

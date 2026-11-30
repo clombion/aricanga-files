@@ -1,5 +1,5 @@
 /**
- * A test asserts with its context's `expect`, never the one `vitest` exports: the exported one counts the assertions of
+ * A test asserts with its context's `expect`, never `vitest`'s exported one: the exported one counts the assertions of
  * every test running beside it, so `hasAssertions` and `assertions` lie under concurrent tests (`test:stress`). No module
  * imports it, and none re-exports it (`export { expect }`, `export *`) for a test to import from there.
  */
@@ -32,5 +32,5 @@ export const testExpect: Rule = {
       }
     });
   },
-  meta: problemMeta("A test asserts with its context's expect, never the one vitest exports."),
+  meta: problemMeta("A test asserts with its context's expect, never vitest's exported expect."),
 };

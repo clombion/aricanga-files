@@ -19,7 +19,7 @@ composed into a phone experience at behavioural parity with the reference.
 The view is the dual of the kernel under the algebra:
 
 - **Pure projection:** a system's `view(state, renderContext) → viewModel` is
-  pure; `renderContext = { now, locale }` is the only world it reads.
+  pure; `renderContext = { now, locale }` is all of the world it reads.
 - **Snapshot adapter:** one Solid store per mounted experience. The host calls
   `apply(snapshot)` outside any reactive scope after each `send`/`step`, and the
   store reconciles the new view-models by id, so only changed nodes update.

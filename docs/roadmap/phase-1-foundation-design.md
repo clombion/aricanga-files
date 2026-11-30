@@ -74,7 +74,7 @@ The host owns and the kernel never touches: the ink `Story` and per-conversation
 
 ## Composition root + routing
 
-`createExperience({ systems, services, foreground?, router? })` instantiates instance-scoped services (no module singletons), builds a system registry, and runs the runtime. Routing: `Story(InkStep)` dispatches to the system claiming one of the chunk's tags (else foreground); `Player`/`Resume` commands dispatch to their named system (fail-loud on unknown). One chunk claimed by two systems is a fail-loud ambiguity (the `# system:` override is deferred until a multi-system hybrid needs it). Cross-system coordination is the single event bus; systems never import each other.
+`createExperience({ systems, services, foreground?, router? })` instantiates instance-scoped services (no module singletons), builds a system registry, and runs the runtime. Routing: `Story(InkStep)` dispatches to the system claiming one of the chunk's tags (else foreground); `Player`/`Resume` commands dispatch to their named system (fail-loud on unknown). One chunk claimed by two systems is a fail-loud ambiguity (the `# system:` override is deferred until a multi-system hybrid needs it). Cross-system coordination goes through the event bus; systems never import each other.
 
 ## Determinism and purity (enforced)
 
@@ -85,4 +85,4 @@ The host owns and the kernel never touches: the ink `Story` and per-conversation
 
 ## Two-vocabulary requirement
 
-The contract is validated against two genuinely different systems — chat (messages, time, read state) and cards (deck, stats; no time/read concepts) — each a closed `Input`/`Effect` algebra driven by the one runtime. Adding or removing a system touches no foundation source.
+The contract is validated against two genuinely different systems — chat (messages, time, read state) and cards (deck, stats; no time/read concepts) — each a closed `Input`/`Effect` algebra driven by the runtime. Adding or removing a system touches no foundation source.

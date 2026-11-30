@@ -1,7 +1,7 @@
 /**
  * The harness's type-aware scans: programs whose checker says what each name resolves to.
  *
- * A scan opens a project on the one TypeScript 7 session of harness/lib/ts-session.ts, through a
+ * A scan opens a project on the TypeScript 7 session of harness/lib/ts-session.ts, through a
  * virtual project file listing the paths it covers. An alias, a destructured binding or a property
  * chain resolves to the declaration it stands for. A planted scan mounts in-memory sources at paths
  * under the repository root, so their imports, `lib` and `@types` resolve exactly as the repository's
@@ -248,7 +248,7 @@ function qualifiedName(checker: Readonly<Checker>, symbol: TsSymbol | undefined)
 
 /**
  * Whether a declaration's file is the platform's (a `lib` file, an installed package's file), under
- * `node_modules`: the one statement every reader of a declaration's or a program file's owner asks.
+ * `node_modules`: the statement every reader of a declaration's or a program file's owner asks.
  *
  * @param {string} file - The declaration's file, by absolute path.
  * @returns {boolean} Whether it is under `node_modules`.

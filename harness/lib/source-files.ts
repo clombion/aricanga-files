@@ -1,6 +1,6 @@
 /**
  * The repository's file listing: every scan of the harness reads its files from here, and which of
- * them are modules (`isLintable`) and TypeScript modules (`isTypeScript`, the one kind the harness holds).
+ * them are modules (`isLintable`) and TypeScript modules (`isTypeScript`, the kind the harness holds).
  *
  * The listing is git's: tracked files plus the untracked files git does not ignore, so a scan sees a
  * new file before it is committed. A listing below `FLOOR` files is an error, never an empty scan.
@@ -74,7 +74,7 @@ function isLintable(file: string): boolean {
 }
 
 /**
- * Whether a file is a TypeScript module, the one kind of module the harness holds.
+ * Whether a file is a TypeScript module, the kind of module the harness holds.
  *
  * @param {string} file - The path.
  * @returns {boolean} Whether it is `.ts` or `.tsx`.

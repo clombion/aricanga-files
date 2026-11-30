@@ -55,7 +55,7 @@ function projectLevel(rule: string, held: Population): Level {
 const PLUGIN_PATH = './harness/lint-rules/plugin.ts';
 
 /**
- * What is wrong with one plugin rule's setting: a level other than the one the population gives it
+ * What is wrong with one plugin rule's setting: a level other than the level the population gives it
  * (`projectLevel`), in any spelling oxlint reads.
  *
  * @param {string} name - The rule's configured name.

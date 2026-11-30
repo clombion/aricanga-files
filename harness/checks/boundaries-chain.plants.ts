@@ -13,7 +13,7 @@ interface ChainPlant {
   readonly loads?: readonly string[];
   readonly declares?: readonly string[];
   readonly refused?: true;
-  /** The one refusal the importer gets, where the plant states it. */
+  /** The refusal the importer gets, where the plant states it. */
   readonly refusedAs?: string;
   /** A specifier no file answers, as its refusal names it with the four ways none does. */
   readonly unanswered?: string;

@@ -4,7 +4,7 @@
 
 export const FOUNDATION_VERSION = '0.0.0';
 
-// Ink runtime (the single inkjs touchpoint).
+// Ink runtime (the host's wrapper over inkjs).
 export { InkRuntime } from './ink/ink-runtime';
 export type { InkFixtures, InkStory, NameResolver, DataResolver } from './ink/ink-runtime';
 

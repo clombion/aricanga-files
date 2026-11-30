@@ -12,7 +12,7 @@ const FUNCTIONS = new Accepted<string>(['ArrowFunctionExpression', 'FunctionExpr
 const WRONG_TYPE = 'a part takes exactly one prop, vm: type props as { vm: T } or PartProps<T>';
 
 /**
- * Whether a props annotation is `PartProps<T>` or a type literal with the one member `vm`.
+ * Whether a props annotation is `PartProps<T>` or a type literal whose only member is `vm`.
  * @param {Node | undefined} annotation - The type of the props parameter.
  * @returns {boolean} Whether the annotation gives exactly one prop, vm.
  */

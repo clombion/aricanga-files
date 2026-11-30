@@ -13,7 +13,7 @@ An experience is `compose(systems) + host shell + injected resources`. Desktop c
 
 ## Proof / Definition of Done
 
-Desktop chat runs reusing `systems/chat` unchanged; the only new code is a desktop shell + experience composition; any forced edit to `foundation/` or `systems/chat` is a leak to fix here.
+Desktop chat runs reusing `systems/chat` unchanged; the new code is just a desktop shell + experience composition; any forced edit to `foundation/` or `systems/chat` is a leak to fix here.
 
 ## Subtasks
 

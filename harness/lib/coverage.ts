@@ -1,5 +1,5 @@
 /**
- * The one coverage floor, held on all four metrics: statements, branches, functions and lines.
+ * The coverage floor, held on all four metrics: statements, branches, functions and lines.
  *
  * The gate's `test` task runs Vitest with coverage, which writes Istanbul's JSON report (coverage-final.json)
  * under `COVERAGE_DIR` (outside the checkout); `harness/scripts/coverage-floor.ts` then reads it.

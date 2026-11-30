@@ -10,7 +10,7 @@
  * command a check runs goes through tools.ts. No check imports tools.ts' `toolOutcome`, the scripts' run of a
  * locked tool that keeps how it ended, by any form: a check reads a locked tool whole, through `tool` or
  * `whole` (`ranWhole`). The lint grants every module the test
- * infrastructure by name: the `boundaries` check's scan alone holds that a production module
+ * infrastructure by name: the `boundaries` check's scan holds that a production module
  * imports no non-production module, the test infrastructure included, by any form and through any
  * chain (`production-imports.ts`).
  */

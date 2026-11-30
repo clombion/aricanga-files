@@ -75,7 +75,7 @@ list.
 - `manifest-reads` (`harness/checks/manifest-reads.test.ts`): No harness module reads a `package.json` itself but the population's reading of the manifests.
 - `network-guard` (`harness/checks/network-guard.test.ts`): A test that connects to, looks up or fetches a host other than this machine trips the network guard.
 - `node-floor` (`harness/checks/node-floor.test.ts`): The Node running the suite, and the pinned `.node-version`, meet the floor `engines.node` declares.
-- `one-claims` (`harness/checks/one-claims.test.ts`): Every claim of a single owner in current text is registered, and its probe holds it.
+- `one-claims` (`harness/checks/one-claims.test.ts`): Every claim of a single holder that the census reads in current text is registered, and its holder holds it.
 - `owner-registry` (`harness/checks/owner-registry.test.ts`): Each guarded API is used only by its owner module; the scan is proven on planted modules.
 - `oxlint-config` (`harness/checks/oxlint-config.test.ts`): Oxlint's configuration names each member by its role, and oxlint lints exactly the held lintable files.
 - `population` (`harness/checks/scope.test.ts`): The population: pnpm's workspace packages whose manifests git lists, less the POC, each with its role; every held module is TypeScript.
@@ -143,19 +143,25 @@ list.
   (`no longer than`, a date in a doc) pass.
 - **No-op when:** never.
 
-## one-claims: Every claim of a single owner is registered and holds
+## one-claims: Every claim the census reads is registered, and its holder holds it
 
-- **Holds:** every clause of current text claiming a single owner (`the one owner`, `nowhere else`,
-  `stated once`, `alone holds`, `held by … alone`) is registered in `CLAIMS` with a probe, and the probe matches in the owner and in
-  no other held TypeScript file in its scope: under its path prefixes, or among the harness's
-  modules (`harnessModules`, asked of the population).
-- **Owner:** `harness/lib/claims.ts`.
-- **Write it:** a new claim adds a `Claim` whose probe is a pattern only the owner can match, such
-  as the owner's defining line.
-- **Planted test:** an unregistered claim, an entry whose claim is gone, and a probe matching
-  outside its owner or not in it each fail, and a probe over the harness's modules sees a root
-  configuration module; a phrase in a code span is a quotation.
-- **No-op when:** current text makes no claim.
+- **Holds:** every claim of a single holder that current text makes in a form the census reads is
+  registered in `CLAIMS` with its subject and a holder that fails when a second holder appears. The
+  forms read: the reserved form (`the one`, `the only`, `the single`, `the sole`, before any word,
+  read as written, so a word written as a code span is read), with no list of exempt words; the
+  kept phrases `nowhere else` and `stated once`; and `alone holds` and `held by … alone`. Every
+  other wording of a single holder is not read.
+- **Owner:** `harness/lib/claims.ts`; the holders are judged by `harness/checks/one-claims.holders.ts`.
+- **Write it:** a sentence in the reserved form is registered or reworded. A claim's holder is an
+  owner-registry rule whose owner at the subject's root is the subject, a check with its test that
+  plants a second holder, or a probe that matches in the subject and in no other module of its
+  scope, and still matches the line it holds written in another module under that module's own
+  names: a probe of the subject's own declaration, re-export or local names is refused.
+- **Planted test:** an unregistered claim, an entry whose claim is gone, a one-item sentence and a
+  word written as a span, a probe matching outside its subject or not in it, a probe of the
+  subject's own names, a rule whose owner is another module, and a check with no planting test each
+  fail; a phrase that starts inside a code span is a quotation.
+- **No-op when:** current text makes no claim in a form the census reads.
 
 ## generated-docs: Every generated block of the docs is current
 

@@ -36,7 +36,7 @@ const HARNESS_DIRECTORIES: Accepted<string> = new Accepted<string>([HARNESS_CHEC
 /** The modules a task runs as a script: each top-level module of the harness's scripts (a helper below one is imported, not run). */
 const SCRIPT_ENTRIES: Accepted<string> = new Accepted<string>([`${HARNESS_SCRIPTS}*${NODE_SCRIPT}`]);
 
-/** A member's Vite config, by its name: the one a Vite app is built from. */
+/** A member's Vite config, by its name: the config a Vite app is built from. */
 const VITE_CONFIG = 'vite.config.ts';
 
 /** Every Vite config, at any depth. */
@@ -116,7 +116,7 @@ function testIncludes(population: Population, members: readonly Member[] = popul
 }
 
 /**
- * The Vite apps: each member whose root holds its `vite.config.ts` (`VITE_CONFIG`), the one a Vite
+ * The Vite apps: each member whose root holds its `vite.config.ts` (`VITE_CONFIG`), the config a Vite
  * app is built from (`build.ts`' `apps`) and its tests run under (the gate's Vitest config).
  *
  * @param {Population} population - The population.

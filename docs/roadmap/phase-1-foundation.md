@@ -14,7 +14,7 @@ Define the seams only:
 - `Snapshot<TSystems>` — keyed map of opaque per-system state slices (one or more).
 - An open/extensible `Effect` channel (not a fixed enum).
 - The pure kernel signature `reduce(state, chunk) → {state, effects}`.
-- The single event bus.
+- The event bus.
 - The `System` interface — tags, reducer slice, view-model deriver, component
   registration.
 - The composition root that replaces the global singletons.

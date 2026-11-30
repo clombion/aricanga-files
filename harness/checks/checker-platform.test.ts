@@ -1,5 +1,5 @@
 /**
- * The one statement of whether a declaration is the platform's (`isPlatformDeclaration`, checker.ts): no
+ * The statement of whether a declaration is the platform's (`isPlatformDeclaration`, checker.ts): no
  * other module that reads TypeScript's checker or a program (it imports TypeScript's API or checker.ts)
  * names `node_modules`, in a literal of any spelling. Tests are aside: they plant installed packages.
  */

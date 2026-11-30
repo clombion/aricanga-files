@@ -17,7 +17,7 @@ Aricanga builds for en + fr from TOML + ink under schema validation; outputs are
 
 ## Subtasks
 
-- [ ] [#22](https://github.com/clombion/aricanga-files/issues/22) — Config schema (Zod) as the single source of truth (characters, chats↔knots, theme, timings, locales)
+- [ ] [#22](https://github.com/clombion/aricanga-files/issues/22) — Config schema (Zod) as the source of truth (characters, chats↔knots, theme, timings, locales)
 - [ ] [#25](https://github.com/clombion/aricanga-files/issues/25) — Per-locale ink compile to JSON
 - [ ] [#27](https://github.com/clombion/aricanga-files/issues/27) — Seed extraction → `Lifecycle(Init)` payload
 - [ ] [#26](https://github.com/clombion/aricanga-files/issues/26) — i18n/data fixture generation (host-injected `name`/`data` lookups, locale-pinned)

@@ -136,7 +136,7 @@ async function lintRun(): Promise<readonly string[]> {
 /**
  * The `lint` task's oxlint invocation as a planted run makes it: its `-c` file the planted one.
  *
- * @param {string} config - The planted configuration file; the one `writeOxlintConfig` writes by default.
+ * @param {string} config - The planted configuration file; the file `writeOxlintConfig` writes by default.
  * @returns {Promise<readonly string[]>} The planted run's arguments.
  */
 async function plantedLintRun(config: string = PLANTED_OXLINT_CONFIG): Promise<readonly string[]> {

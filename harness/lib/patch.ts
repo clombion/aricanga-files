@@ -1,5 +1,5 @@
 /**
- * The one way the harness replaces a platform function for the length of a test: by key, through
+ * How the harness replaces a platform function for the length of a test: by key, through
  * `Reflect`, so a guard wraps the real function without asserting a type onto its replacement.
  */
 

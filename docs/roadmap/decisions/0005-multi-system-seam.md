@@ -50,5 +50,5 @@ Build the multi-system **seam** in Phase 1; defer the **feature**.
 
 - Single-system experiences (Aricanga, desktop chat) are the degenerate case — no
   dead code, just slightly more generic plumbing.
-- The router is the one genuinely new design surface; kept minimal and swappable,
+- The router is the genuinely new design surface; kept minimal and swappable,
   validated against the chat+cards stubs now and a real hybrid later.

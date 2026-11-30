@@ -18,7 +18,7 @@ twice.
 
 - A production module imports no non-production module, by any form and through any chain of
   imports. The scan over the TypeScript program (`harness/lib/production-imports.ts`, the
-  `boundaries` check) alone holds the relation; no lint rule holds it beside the scan.
+  `boundaries` check) holds the relation; no lint rule holds it beside the scan.
 - The verdict is the file list of a TypeScript project rooted at the production modules: a held
   non-production file in it is the finding, so every form TypeScript loads is one case however it
   is spelt. On a failing run each finding is named from the production modules whose own project

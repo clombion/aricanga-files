@@ -12,7 +12,7 @@ import type { GateOxlintConfig } from './oxlint-shape.ts';
 import type { KnipConfig } from './knip-config.ts';
 import type { ViteUserConfig } from 'vitest/config';
 
-/** The root configuration modules, by the tool that loads each: the one list of them; the gate's tasks name each to its tool (`-c`, `--config`). */
+/** The root configuration modules, by the tool that loads each: their list; the gate's tasks name each to its tool (`-c`, `--config`). */
 const ROOT_CONFIG_MODULES = { knip: 'knip.config.ts', oxlint: 'oxlint.config.ts', vitest: 'vitest.gate.config.ts' } as const;
 
 /** The root configuration modules. */

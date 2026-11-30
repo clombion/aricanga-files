@@ -1,6 +1,6 @@
 /**
  * The fixers' writer writes a repository file as given, read back as written; and the held kinds are
- * stated once, in `TYPESCRIPT`: no other held module of the harness writes a held kind as a literal
+ * written in `TYPESCRIPT`: no other held module of the harness writes a held kind as a literal
  * of its own.
  *
  * The kinds are text at every site that names a file, so no type can keep a site from writing them;
@@ -37,7 +37,7 @@ import { fromRoot } from '#lib/paths.ts';
 import { harnessModules } from '#lib/holders.ts';
 import { population } from '#lib/scope.ts';
 
-/** The one statement of the held kinds, and the scan, whose plants spell them: the two modules it does not read. */
+/** The statement of the held kinds, and the scan, whose plants spell them: the two modules it does not read. */
 const UNREAD = new Accepted(['harness/lib/source-files.ts', 'harness/checks/source-files.test.ts']);
 
 /** The kinds' word: `ts` or `tsx` standing as a word, not a part of one (`tsc`, `mts`, `ts-source`, `@ts-expect-error`). */

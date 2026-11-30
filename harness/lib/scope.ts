@@ -107,7 +107,7 @@ interface Population {
   readonly holderOf: (path: string) => HeldBy | undefined;
   /** The member whose code a path is (`holderOf`), none for the harness's code or an unheld path. */
   readonly memberOf: (path: string) => Member | undefined;
-  /** A member's own listed files, not a nested member's, from one pass over the listing keyed by the member itself: the one answer every member-scoped glob reads; none for a member this population does not hold, whatever its directory. */
+  /** A member's own listed files, not a nested member's, from one pass over the listing keyed by the member itself: the answer every member-scoped glob reads; none for a member this population does not hold, whatever its directory. */
   readonly filesOf: (member: Member) => readonly string[];
 }
 
@@ -200,7 +200,7 @@ async function populationOf(inputs: Readonly<PopulationInputs>): Promise<Populat
 }
 
 /**
- * The population of a checkout: in a worker of the gate's run, the one its config computed and
+ * The population of a checkout: in a worker of the gate's run, the population its config computed and
  * provided (`provided.ts`); elsewhere computed from its listing and pnpm's workspace.
  *
  * @param {string} root - The checkout.

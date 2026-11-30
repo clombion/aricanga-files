@@ -78,6 +78,16 @@ function withoutSpans(text: string): string {
 }
 
 /**
+ * A line of text without its inline code spans.
+ *
+ * @param {Prose} written - The line as written.
+ * @returns {Prose} The line without its spans.
+ */
+function unspanned(written: Prose): Prose {
+  return { line: written.line, path: written.path, text: withoutSpans(written.text) };
+}
+
+/**
  * The inline code spans of a line, trimmed.
  *
  * @param {string} text - The line.
@@ -187,5 +197,5 @@ function blockMarkers(line: string): Readonly<{ start: string | undefined; end: 
   return { end: BLOCK_END.exec(line)?.groups?.['name'], start: BLOCK_START.exec(line)?.groups?.['name'] };
 }
 
-export { anchor, blockMarkers, fenceLines, fenceMarker, FIRST_LINE, headingOf, linkTargets, spansOf, withoutSpans };
+export { anchor, blockMarkers, fenceLines, fenceMarker, FIRST_LINE, headingOf, linkTargets, spansOf, unspanned, withoutSpans };
 export type { Block, Fence, Heading, Link, Numbered, Prose, Span };

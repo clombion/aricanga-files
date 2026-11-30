@@ -1,5 +1,5 @@
 /**
- * The one matcher of tool globs against repository-relative paths, so every check and every project
+ * The matcher of tool globs against repository-relative paths, so every check and every project
  * lint rule reads a glob the same way. It lives beside the rules because oxlint's plugin host
  * resolves only `#lint-rules/*`; the harness imports it from here.
  *

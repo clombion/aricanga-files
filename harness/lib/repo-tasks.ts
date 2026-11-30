@@ -4,7 +4,7 @@
  * dependencies and each one's installed `bin`; the commands it refuses; the tool runs a task makes,
  * each forwarded argument composed onto the command pnpm hands it; the computed-config tool runs that
  * name no configuration module; and a planted run's arguments, the task's words with its own
- * configuration file in place of the one the task names.
+ * configuration file in place of the file the task names.
  */
 
 import type { Forms, Read, Run } from './task-grammar.ts';

@@ -77,7 +77,7 @@ function nameRefusal(name: unknown, manifest: string): PopulationError | undefin
 }
 
 /**
- * A package's name, read by the one reader of a manifest's `name` every other asks: the string the
+ * A package's name, read by the reader of a manifest's `name` every other asks: the string the
  * manifest declares, none when it declares none, and a `PopulationError` naming the manifest when the
  * `name` it declares is no string (pnpm lists any value it finds there).
  * The claim's probe (`claims.ts`) refuses a second statement of the rule in the harness's library and

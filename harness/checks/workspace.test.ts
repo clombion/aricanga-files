@@ -14,7 +14,7 @@ import { population } from '#lib/scope.ts';
 import { textOf } from '#lib/source-files.ts';
 import { tmpdir } from 'node:os';
 
-/** A pnpm version to pin that the machine's pnpm is not, and the one to pin when it is. */
+/** A pnpm version to pin that the machine's pnpm is not, and the version to pin when it is. */
 const OTHER_PNPM = '10.22.0';
 const FALLBACK_PNPM = '10.21.0';
 

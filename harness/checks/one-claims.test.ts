@@ -1,45 +1,37 @@
 /**
- * Every claim of a single owner in current text is registered, and its probe holds it.
+ * Every claim of a single holder that the census reads in current text is registered, and its holder holds it.
  *
- * The claims and their probes are `CLAIMS` in `harness/lib/claims.ts`. A probe must match in the
- * claim's owner and in no other held TypeScript file in its scope (under its path prefixes, or among
- * the harness's modules, asked of the population): a second match means the claim is false.
+ * The census reads the reserved form (`the one`, `the only`, `the single`, `the sole` before any
+ * word, a word written as a code span included), the kept phrases `nowhere else` and `stated once`,
+ * and `alone holds` and `held by … alone`; any other wording is not read. The claims and their
+ * holders are `CLAIMS` in `harness/lib/claims.ts`: an owner-registry rule, a check, or a probe, each
+ * judged by `one-claims.holders.ts` as failing when a second holder of the claim appears.
  */
 
 import { CLAIMS, clauses } from '#lib/claims.ts';
-import type { Claim, Probe, ProbeScope } from '#lib/claims.ts';
-import { Doc, currentText } from '#lib/docs.ts';
+import type { Claim, Holder, ProbeScope } from '#lib/claims.ts';
 import { Exemptions, StaleExemptionError, site } from '#lint-rules/exemptions.ts';
+import { canFail, holderProblems, patternText, probeProblems } from './one-claims.holders.ts';
 import { describe, test } from 'vitest';
 import { population, typescriptFiles } from '#lib/scope.ts';
 import type { DeepReadonly } from '#lib/readonly.ts';
-import type { Population } from '#lib/scope.ts';
+import type { Holding } from './one-claims.holders.ts';
 import type { Prose } from '#lib/docs.ts';
-import { byKind } from '#lib/by-kind.ts';
+import { checkModules } from '#lib/checks.ts';
 import { plantedPopulation } from '#lib/planted-population.ts';
-import { present } from '#lib/present.ts';
 import { textsOf } from '#lib/source-files.ts';
+import { writtenText } from '#lib/docs.ts';
 
 const HARNESS_ID = 'one-claims';
 
 /**
- * Every `site(path, clause)` claim of current text, sorted and once each.
+ * Every `site(path, clause)` claim of current text as written, sorted and once each.
  *
- * @param {readonly Prose[]} lines - The lines.
- * @returns {string[]} Every `site(path, clause)` claim of current text, sorted and once each.
+ * @param {readonly Prose[]} lines - The lines, their code spans kept.
+ * @returns {string[]} Every `site(path, clause)` claim, sorted and once each.
  */
 function foundClaims(lines: readonly Prose[]): string[] {
   return [...new Set(lines.flatMap((line) => clauses(line.text).map((clause) => site(line.path, clause))))].toSorted();
-}
-
-/**
- * A pattern as `String` writes a regular expression: its source between slashes, then its flags.
- *
- * @param {Readonly<RegExp>} pattern - The pattern.
- * @returns {string} The pattern's literal text.
- */
-function patternText(pattern: Readonly<RegExp>): string {
-  return `/${pattern.source}/${pattern.flags}`;
 }
 
 /**
@@ -50,63 +42,76 @@ function patternText(pattern: Readonly<RegExp>): string {
  */
 function registry(claims: readonly DeepReadonly<Claim>[]): Exemptions {
   return new Exemptions(
-    Object.fromEntries(
-      claims.map((claim: DeepReadonly<Claim>) => [site(claim.path, claim.clause), `held by ${patternText(claim.probe.pattern)}`]),
-    ),
+    Object.fromEntries(claims.map((claim: DeepReadonly<Claim>) => [site(claim.path, claim.clause), `held by ${claim.holder.kind}`])),
   );
 }
 
 /**
- * Whether a path is in a probe's scope: under one of its prefixes, or one of the harness's modules,
- * asked of the population (`Population.holderOf`).
+ * The repository's holding: the held TypeScript sources by path, the population, and each check's module text by id.
  *
- * @param {ProbeScope} scope - The scope.
- * @param {Population} held - The population.
- * @returns {(path: string) => boolean} The predicate.
+ * @returns {Promise<Holding>} The holding.
  */
-function inScope(scope: DeepReadonly<ProbeScope>, held: Population): (path: string) => boolean {
-  return byKind(scope, {
-    harness: () => (path: string) => held.holderOf(path) === 'harness',
-    prefixes: (prefixes) => (path: string) => prefixes.roots.some((root) => path.startsWith(root)),
-  });
+async function repositoryHolding(): Promise<Holding> {
+  const [files, held] = await Promise.all([typescriptFiles(), population()]);
+  const texts = new Map(await textsOf(files));
+  const checks = new Map(checkModules([...texts]).map((module) => [module.harnessId, texts.get(module.path) ?? ''] as const));
+  return { checks, held, texts };
 }
 
 /**
- * What breaks a probe: no match in its owner, or a match outside it.
+ * The pattern of a registered probe claim.
  *
- * @param {Probe} probe - The probe.
- * @param {ReadonlyMap<string, string>} texts - The texts.
- * @param {Population} held - The population whose holders a probe over the harness's modules asks.
- * @returns {string[]} What breaks a probe: no match in its owner, or a match outside it.
+ * @param {string} clause - The claim's clause.
+ * @returns {Readonly<RegExp>} Its probe's pattern.
  */
-function probeProblems(probe: DeepReadonly<Probe>, texts: ReadonlyMap<string, string>, held: Population): string[] {
-  const scoped = inScope(probe.scope, held);
-  const matched = [...texts]
-    .filter(([path, text]: readonly [string, string]) => scoped(path) && probe.pattern.test(text))
-    .map(([path]: readonly [string, string]) => path)
-    .toSorted();
-  const problems = matched.includes(probe.owner) ? [] : [`${patternText(probe.pattern)} does not match in its owner ${probe.owner}`];
-  return [
-    ...problems,
-    ...matched.filter((path) => path !== probe.owner).map((path) => `${patternText(probe.pattern)} matches outside its owner, in ${path}`),
-  ];
+function probePattern(clause: string): Readonly<RegExp> {
+  const holder: DeepReadonly<Holder> | undefined = CLAIMS.find((claim) => claim.clause === clause)?.holder;
+  if (holder?.kind !== 'probe') {
+    throw new Error(`no probe claim ${clause}`);
+  }
+  return holder.probe.pattern;
 }
 
 /**
- * The held TypeScript sources, by path.
+ * A planted claim of a planted harness module, held by a probe over the harness's modules.
  *
- * @returns {Promise<ReadonlyMap<string, string>>} Each held module's text, by path.
+ * @param {Readonly<RegExp>} pattern - The probe's pattern.
+ * @returns {Claim} The claim.
  */
-async function sources(): Promise<ReadonlyMap<string, string>> {
-  const files = await typescriptFiles();
-  const texts = await textsOf(files);
-  return new Map(texts);
+function probeClaim(pattern: Readonly<RegExp>): Claim {
+  return {
+    clause: 'the one starter',
+    holder: { kind: 'probe', probe: { pattern, scope: { kind: 'harness' } } },
+    path: 'harness/lib/owner.ts',
+    subject: 'harness/lib/owner.ts',
+  };
+}
+
+/**
+ * A planted claim held by the owner registry's `process-start` rule.
+ *
+ * @param {string} subject - The claim's subject.
+ * @returns {Claim} The claim.
+ */
+function ruleClaim(subject: string): Claim {
+  return { clause: 'the one starter', holder: { kind: 'rule', rule: 'process-start' }, path: subject, subject };
+}
+
+/**
+ * A planted claim held by a check.
+ *
+ * @param {string} check - The check's id.
+ * @param {string} plant - The title of its test planting a second holder.
+ * @returns {Claim} The claim.
+ */
+function checkClaim(check: string, plant: string): Claim {
+  return { clause: 'the one x', holder: { check, kind: 'check', plant }, path: 'a.ts', subject: 'a.ts' };
 }
 
 describe('the repository', () => {
   test('every claim is registered and every entry is live', async ({ expect }) => {
     expect.hasAssertions();
-    const found = foundClaims(await currentText());
+    const found = foundClaims(await writtenText());
     expect(registry(CLAIMS).unexempted(found)).toStrictEqual([]);
   });
 
@@ -114,8 +119,7 @@ describe('the repository', () => {
     'the claim %s holds',
     async ([_label, claim]: readonly [string, DeepReadonly<Claim>], { expect }) => {
       expect.hasAssertions();
-      const [texts, held] = await Promise.all([sources(), population()]);
-      expect(probeProblems(claim.probe, texts, held)).toStrictEqual([]);
+      expect(holderProblems(claim, await repositoryHolding())).toStrictEqual([]);
     },
   );
 });
@@ -126,10 +130,7 @@ describe("a claim of a tool's one runner", () => {
     ['knip', 'The one owner of the unused-code scan'],
   ] as const)("probes %s by the tool's name, in every spelling of a run of it, and no other tool", ([tool, clause], { expect }) => {
     expect.hasAssertions();
-    const { pattern } = present(
-      CLAIMS.find((claim) => claim.clause === clause),
-      clause,
-    ).probe;
+    const pattern = probePattern(clause);
     const spellings = [
       `tool('${tool}', ['x'], { cwd, expected: SUCCEEDS })`,
       `project.tool(SUCCEEDS, '${tool}', 'x')`,
@@ -156,14 +157,27 @@ describe('the claims check', () => {
     const gone: Claim[] = [
       {
         clause: 'the only reader of the cache',
+        holder: { check: 'x', kind: 'check', plant: 'x' },
         path: 'src/planted.ts',
-        probe: { owner: 'src/planted.ts', pattern: /x/u, scope: { kind: 'prefixes', roots: ['src/'] } },
+        subject: 'src/planted.ts',
       },
     ];
     expect(() => registry(gone).unexempted([])).toThrow(StaleExemptionError);
   });
 
-  test('fails a probe that matches outside its owner or not in it', async ({ expect }) => {
+  test.for([
+    ['a one-item sentence', 'Planted here: the one finding a plant allows.', ['the one finding a plant allows']],
+    ['a word written as a span', 'Effects go out; the single `EventBus` carries events.', ['the single EventBus carries events']],
+    ['the sole form', 'It is the sole way in; the rest follows.', ['the sole way in']],
+    ['a form that starts inside a span', 'The check looks for `the only reader`.', []],
+    ['a kept phrase', 'It is stated once, here; the rest follows.', ['stated once, here']],
+    ['an alone form', 'The scan alone holds that relation.', ['alone holds that relation']],
+  ] as const)('reads %s as written', ([_name, text, expected], { expect }) => {
+    expect.hasAssertions();
+    expect(clauses(text)).toStrictEqual(expected);
+  });
+
+  test('fails a probe that matches outside its subject or not in it', async ({ expect }) => {
     expect.hasAssertions();
     const held = await plantedPopulation([], []);
     const texts = new Map([
@@ -172,37 +186,82 @@ describe('the claims check', () => {
       ['docs/x.ts', 'export function read() {}\n'],
     ]);
     const scope: ProbeScope = { kind: 'prefixes', roots: ['src/'] };
-    expect(probeProblems({ owner: 'src/owner.ts', pattern: /^export function read\b/mu, scope }, texts, held)).toStrictEqual([
-      String.raw`/^export function read\b/mu matches outside its owner, in src/other.ts`,
+    expect(probeProblems('src/owner.ts', { pattern: /^export function read\b/mu, scope }, { held, texts })).toStrictEqual([
+      String.raw`/^export function read\b/mu matches outside its subject, in src/other.ts`,
     ]);
-    expect(probeProblems({ owner: 'src/owner.ts', pattern: /^export function write\b/mu, scope }, texts, held)).toStrictEqual([
-      String.raw`/^export function write\b/mu does not match in its owner src/owner.ts`,
+    expect(probeProblems('src/owner.ts', { pattern: /^export function write\b/mu, scope }, { held, texts })).toStrictEqual([
+      String.raw`/^export function write\b/mu does not match in its subject src/owner.ts`,
     ]);
   });
 });
 
-describe("the claims check's scope", () => {
-  test("reads a probe over the harness's modules by holder: a root configuration module is in it, a member's module is not", async ({
-    expect,
-  }) => {
+describe('each holder kind can fail on a second holder: a probe', () => {
+  test.for([
+    ['a use by an imported name', String.raw`\bspawn\(`, "import { spawn } from 'node:child_process';\nspawn('x');\n", true],
+    ["a use by a tool's name", String.raw`\btool\('planted'`, "import { tool } from './tools.ts';\nawait tool('planted', []);\n", true],
+    [
+      "the owner's own declaration",
+      String.raw`^function wholeChain\(`,
+      'function wholeChain(scan: string): string {\n  return scan;\n}\n',
+      false,
+    ],
+    [
+      "the owner's own re-export",
+      String.raw`^export \{ Accepted \} from '\.\/exemptions\/`,
+      "export { Accepted } from './exemptions/accepted.ts';\n",
+      false,
+    ],
+    [
+      "a use in the owner's local names",
+      String.raw`\bObject\.hasOwn\(record, key\)`,
+      'function read(record: object, key: string): boolean {\n  return Object.hasOwn(record, key);\n}\n',
+      false,
+    ],
+  ] as const)('a probe of %s: written in another module, it still matches (%j)', ([_name, pattern, text, fails], { expect }) => {
     expect.hasAssertions();
-    const held = await plantedPopulation(
-      ['harness/lib/owner.ts', 'vitest.gate.config.ts', 'packages/a/src/x.ts'],
-      [['packages/a/', 'view']],
-    );
-    const texts = new Map(
-      ['harness/lib/owner.ts', 'vitest.gate.config.ts', 'packages/a/src/x.ts'].map((path) => [path, 'spawn();\n'] as const),
-    );
-    expect(probeProblems({ owner: 'harness/lib/owner.ts', pattern: /\bspawn\(/u, scope: { kind: 'harness' } }, texts, held)).toStrictEqual([
-      String.raw`/\bspawn\(/u matches outside its owner, in vitest.gate.config.ts`,
-    ]);
+    expect(canFail(new RegExp(pattern, 'mu'), 'harness/lib/owner.ts', text)).toBe(fails);
   });
 
-  test('takes a phrase in a code span as a quotation, not a claim', ({ expect }) => {
+  test("a planted second holder fails a probe, and a probe of the owner's own names is refused", async ({ expect }) => {
     expect.hasAssertions();
-    expect(foundClaims(new Doc('docs/planted.md', 'The check looks for `the only reader`.\n').prose())).toStrictEqual([]);
-    expect(clauses('It is stated once, here; the rest follows.')).toStrictEqual(['stated once, here']);
+    const held = await plantedPopulation(['harness/lib/owner.ts', 'harness/lib/second.ts'], []);
+    const use = "import { spawn } from 'node:child_process';\nfunction starter(): void {\n  spawn('x');\n}\n";
+    const alone: Holding = { checks: new Map(), held, texts: new Map([['harness/lib/owner.ts', use]]) };
+    const second: Holding = { ...alone, texts: new Map([...alone.texts, ['harness/lib/second.ts', use]]) };
+    expect(holderProblems(probeClaim(/\bspawn\(/u), alone)).toStrictEqual([]);
+    expect(holderProblems(probeClaim(/\bspawn\(/u), second)).toStrictEqual([
+      `${patternText(/\bspawn\(/u)} matches outside its subject, in harness/lib/second.ts`,
+    ]);
+    expect(holderProblems(probeClaim(/^function starter\(/mu), alone)).toStrictEqual([
+      `${patternText(/^function starter\(/mu)} cannot fail on a second holder: the line it matches in harness/lib/owner.ts, written in another module, does not match`,
+    ]);
   });
 });
 
-export { HARNESS_ID, foundClaims, probeProblems, registry };
+describe('each holder kind can fail on a second holder: a registry rule and a check', () => {
+  test("a registry rule holds a claim whose subject is the rule's owner at its root, and no other", async ({ expect }) => {
+    expect.hasAssertions();
+    const held = await plantedPopulation(['harness/lib/process.ts', 'harness/lib/second.ts'], []);
+    const holding: Holding = { checks: new Map(), held, texts: new Map() };
+    expect(holderProblems(ruleClaim('harness/lib/process.ts'), holding)).toStrictEqual([]);
+    expect(holderProblems(ruleClaim('harness/lib/second.ts'), holding)).toStrictEqual([
+      "the rule process-start's owner at harness/lib/second.ts's root is harness/lib/process.ts, not the subject",
+    ]);
+  });
+
+  test('a check holds a claim when it is declared and has its test planting a second holder', async ({ expect }) => {
+    expect.hasAssertions();
+    const held = await plantedPopulation([], []);
+    const checks = new Map([['planted', "test('sees a planted second holder', () => {});\n"]]);
+    const holding: Holding = { checks, held, texts: new Map() };
+    expect(holderProblems(checkClaim('planted', 'sees a planted second holder'), holding)).toStrictEqual([]);
+    expect(holderProblems(checkClaim('planted', 'sees nothing'), holding)).toStrictEqual([
+      "the check planted has no test 'sees nothing' planting a second holder",
+    ]);
+    expect(holderProblems(checkClaim('absent', 'sees a planted second holder'), holding)).toStrictEqual([
+      'no check declares the HARNESS_ID absent',
+    ]);
+  });
+});
+
+export { HARNESS_ID, foundClaims, registry };

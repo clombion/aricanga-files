@@ -28,7 +28,7 @@ function declaredFile(name: string): string | undefined {
 }
 
 /**
- * The declaration path TypeScript looks for beside a file: the one rule `declaredFile` reads back.
+ * The declaration path TypeScript looks for beside a file: the rule `declaredFile` reads back.
  *
  * @param {string} file - A path.
  * @returns {string} The path that declares it.

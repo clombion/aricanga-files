@@ -82,7 +82,7 @@ function registryOf(systems: readonly Readonly<AnySystem>[]): ReadonlyMap<System
 }
 
 /**
- * The foreground system: the one named, or the first registered; it must be registered.
+ * The foreground system: the system named, or the first registered; it must be registered.
  *
  * @param {string | undefined} named - The foreground the config names, if any.
  * @param {ReadonlyMap} systems - The registry.
