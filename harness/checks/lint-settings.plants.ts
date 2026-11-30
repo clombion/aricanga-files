@@ -3,6 +3,7 @@
  * written to break no other rule of the config, so that the codes oxlint reports for it are exactly its own.
  */
 
+import { LOCALE_BANS } from '#lib/oxlint-config.ts';
 import type { LocaleName } from '#lib/oxlint-config.ts';
 import { UNUSED_DIRECTIVE } from '#lib/lint-rules.ts';
 
@@ -175,6 +176,23 @@ const LOCALE_REPLACEMENTS: Readonly<Record<LocaleName, readonly (readonly [strin
   toLocaleUpperCase: [['upper-case', 'toUpperCase()']],
 };
 
+/**
+ * `Intl`'s message planted as one clause, its uses joined by commas and each replacement swapped for
+ * another use's: every use's clause is the whole message, which names the others, so none is its own.
+ */
+const SWAPPED_INTL_MESSAGE =
+  "Read no locale: compare with toFixed for Collator, format a number with byCodeUnit for NumberFormat, a date with join(',') for DateTimeFormat, a list with toISOString() for ListFormat, no locale-free form for PluralRules, RelativeTimeFormat, DisplayNames, Segmenter, DurationFormat, Locale, getCanonicalLocales and supportedValuesOf";
+
+/**
+ * Each name's message with `Intl`'s planted as `SWAPPED_INTL_MESSAGE`.
+ *
+ * @param {LocaleName} name - The name.
+ * @returns {string} Its message.
+ */
+function swappedMessageOf(name: LocaleName): string {
+  return name === 'Intl' ? SWAPPED_INTL_MESSAGE : LOCALE_BANS.of(name);
+}
+
 const WARNING_PLANT = 'src/warning.ts';
 const WARNING_TEXT = 'export function stop(): void {\n  debugger;\n}\n';
 
@@ -184,6 +202,7 @@ export {
   LOCALE_PLANTS,
   LOCALE_REPLACEMENTS,
   PLANTS,
+  swappedMessageOf,
   UNUSED_DIRECTIVE_TEXT,
   WARNING_PLANT,
   WARNING_TEXT,

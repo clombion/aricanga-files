@@ -15,7 +15,14 @@
  */
 
 import type { AnyOxlintConfig, GateOxlintConfig } from '#lib/oxlint-shape.ts';
-import { ESLINT_DIRECTIVE_TEXT, UNUSED_DIRECTIVE_TEXT, WARNING_PLANT, WARNING_TEXT } from './lint-settings.plants.ts';
+import {
+  ESLINT_DIRECTIVE_TEXT,
+  LOCALE_REPLACEMENTS,
+  UNUSED_DIRECTIVE_TEXT,
+  WARNING_PLANT,
+  WARNING_TEXT,
+  swappedMessageOf,
+} from './lint-settings.plants.ts';
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { UNUSED_DIRECTIVE, codeOf, oxlintDiagnostics } from '#lib/lint-rules.ts';
 import { categoryProblems, enabled, turnedOff, undeclared } from './lint-settings.strictness.ts';
@@ -105,6 +112,12 @@ describe('the repository config', () => {
   test("names, in each refused use's own clause of its name's message, that use's replacement or that it has none", ({ expect }) => {
     expect.hasAssertions();
     expect(missingReplacements()).toStrictEqual([]);
+  });
+
+  test("refuses a planted message joining every use in one clause, each replacement another use's", ({ expect }) => {
+    expect.hasAssertions();
+    const planted = missingReplacements(swappedMessageOf);
+    expect(planted).toStrictEqual(LOCALE_REPLACEMENTS.Intl.map(([use]) => `Intl: ${use}`));
   });
 
   test('turns on exactly the rules of eslint-plugin-solid v2-strict, loaded as a JS plugin', async ({ expect }) => {

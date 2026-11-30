@@ -10,6 +10,7 @@ import { LOCALE_BANS } from '#lib/oxlint-config.ts';
 import type { LocaleName } from '#lib/oxlint-config.ts';
 import type { NoOther } from '#lib/readonly.ts';
 import { fromRoot } from '#lib/paths.ts';
+import { isEmpty } from '#lib/lists.ts';
 import { oxlintConfig } from '#lib/config-modules.ts';
 
 /** A config's rule settings or options, as plain values. */
@@ -177,16 +178,33 @@ async function v2Strict(): Promise<Options> {
 }
 
 /**
- * Each refused use whose own clause of its name's message (clauses end at `; `) does not name the use
- * and its replacement (`LOCALE_REPLACEMENTS`), as `name: use`.
+ * Whether a clause names a use: its word, whole.
  *
- * @returns {readonly string[]} The uses whose clause names no replacement.
+ * @param {string} clause - The clause.
+ * @param {string} use - The use's word.
+ * @returns {boolean} Whether the clause names it.
  */
-function missingReplacements(): readonly string[] {
+function names(clause: string, use: string): boolean {
+  return new RegExp(String.raw`(?<![\w])${use.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?![\w])`, 'u').test(clause);
+}
+
+/**
+ * Each refused use without a clause of its own in its name's message (clauses end at `; `), naming it
+ * and no other use of the name with its replacement (`LOCALE_REPLACEMENTS`), as `name: use`.
+ *
+ * @param {(name: LocaleName) => string} messageOf - Each name's message: the config's, or a planted one.
+ * @returns {readonly string[]} The uses whose clause is not their own, or names no replacement.
+ */
+function missingReplacements(messageOf: (name: LocaleName) => string = (name) => LOCALE_BANS.of(name)): readonly string[] {
   return LOCALE_BANS.words.flatMap((name) => {
-    const clauses = LOCALE_BANS.of(name).split('; ');
-    return LOCALE_REPLACEMENTS[name]
-      .filter(([use, replacement]) => !clauses.some((clause) => clause.includes(use) && clause.includes(replacement)))
+    const uses = LOCALE_REPLACEMENTS[name];
+    const clauses = messageOf(name).split('; ');
+    return uses
+      .filter(([use, replacement]) => {
+        const [own, ...more] = clauses.filter((clause) => names(clause, use));
+        const alone = own !== undefined && isEmpty(more) && uses.every(([other]) => other === use || !names(own, other));
+        return !alone || !own.includes(replacement);
+      })
       .map(([use]) => `${name}: ${use}`);
   });
 }
