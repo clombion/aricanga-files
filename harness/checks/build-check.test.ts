@@ -4,16 +4,17 @@
  * `build:check` runs `harness/scripts/build-check.ts`: each app is built with Node's own config
  * loader into a temporary directory while the checkout's untracked and ignored files are watched.
  * Planted in a scratch repository: a broken import fails, a clean module passes, and a config whose
- * plugin writes a file into its app fails while one that writes nowhere passes.
+ * plugin writes a file into its app fails while one that writes nowhere passes. The apps are each
+ * member whose root holds a `vite.config.ts`, held over a planted population: a nested or harness
+ * `vite.config.ts` is no app.
  */
 
 import { EXIT_CLEAN, EXIT_FINDINGS } from '#lib/exit-status.ts';
 import { Project, SUCCEEDS } from '#lib/tools.ts';
-import { VITE_BUILD, apps, checkBuild } from '#lib/build.ts';
+import { VITE_BUILD, apps, appsOf, checkBuild } from '#lib/build.ts';
 import { describe, test } from 'vitest';
-import { importerOf } from '#lib/package-dirs.ts';
 import { inSequence } from '#lib/lists.ts';
-import { population } from '#lib/scope.ts';
+import { plantedPopulation } from '#lib/planted-population.ts';
 
 const HARNESS_ID = 'build-check';
 
@@ -48,18 +49,29 @@ async function plantedBuild(main: string, config: string): ReturnType<typeof che
 describe('the repository', () => {
   test('builds every held app and writes nothing into the checkout', async ({ expect }) => {
     expect.hasAssertions();
-    const [found, held] = await Promise.all([apps(), population()]);
-    const memberApps = held.members
-      .filter((member) => held.listing.includes(`${member.dir}vite.config.ts`))
-      .map((member) => importerOf(member.dir));
-    expect(memberApps).not.toStrictEqual([]);
-    expect(found).toStrictEqual(memberApps);
+    const found = await apps();
+    expect(found).not.toStrictEqual([]);
     const results = await inSequence(found, async (app) => {
       const result = await checkBuild(app);
       return result;
     });
     expect(results.filter((result) => result.status !== EXIT_CLEAN).map((result) => result.output)).toStrictEqual([]);
     expect(results.flatMap((result) => result.written)).toStrictEqual([]);
+  });
+});
+
+describe('the apps', () => {
+  test('are the members whose root holds a vite.config.ts: a nested or harness vite.config.ts is no app', async ({ expect }) => {
+    expect.hasAssertions();
+    const held = await plantedPopulation(
+      ['packages/app/vite.config.ts', 'packages/core/sub/vite.config.ts', 'packages/view/src/main.ts', 'harness/x/vite.config.ts'],
+      [
+        ['packages/app/', 'experience'],
+        ['packages/core/', 'foundation'],
+        ['packages/view/', 'view'],
+      ],
+    );
+    expect(appsOf(held)).toStrictEqual(['packages/app']);
   });
 });
 

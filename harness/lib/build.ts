@@ -7,6 +7,7 @@ import { SUCCEEDS, findings, finished, tool } from './tools.ts';
 import { VITE_CONFIG, viteApps } from './test-globs.ts';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import type { Finished } from './process.ts';
+import type { Population } from './scope.ts';
 import { REPO_ROOT } from './paths.ts';
 import { createHash } from 'node:crypto';
 import { isFile } from './source-files.ts';
@@ -37,13 +38,24 @@ const VITE_BUILD: ReturnType<typeof findings<Finished>> = findings((done: Finish
 const STATUS_WIDTH = 3;
 
 /**
- * The held Vite apps (`viteApps`): each member whose root holds a `vite.config.ts`.
+ * A population's Vite apps (`viteApps`): each member whose root holds a `vite.config.ts`, and no
+ * other directory holding one (nested in a member, or under `harness/`).
+ *
+ * @param {Population} held - The population.
+ * @returns {readonly string[]} The apps' directories.
+ */
+function appsOf(held: Population): readonly string[] {
+  return viteApps(held).map((app) => path.dirname(`${app.dir}${VITE_CONFIG}`));
+}
+
+/**
+ * The held Vite apps: the repository population's (`appsOf`).
  *
  * @returns {Promise<readonly string[]>} The apps' directories.
  */
 async function apps(): Promise<readonly string[]> {
   const held = await population();
-  return viteApps(held).map((app) => path.dirname(`${app.dir}${VITE_CONFIG}`));
+  return appsOf(held);
 }
 
 /**
@@ -170,5 +182,5 @@ async function checkBuild(app: string, root: string = REPO_ROOT): Promise<BuildR
   }
 }
 
-export { VITE_BUILD, apps, checkBuild };
+export { VITE_BUILD, apps, appsOf, checkBuild };
 export type { BuildResult };
