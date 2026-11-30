@@ -142,6 +142,27 @@ const PLANTED_SPAWNS: readonly (readonly [string, string, boolean])[] = [
     "const argv = ['vitest', 'run'];\nawait project.run(SUCCEEDS, ...argv);\n",
     true,
   ],
+  [
+    "a locked binary in an array bound as const, spread into a project's run",
+    "const argv = ['vitest', 'run'] as const;\nawait project.run(SUCCEEDS, ...argv);\n",
+    true,
+  ],
+  [
+    'a locked binary in an array bound with satisfies, to finished',
+    "const argv = ['tsc', '--noEmit'] satisfies readonly string[];\nawait finished(argv, { cwd: '.' });\n",
+    true,
+  ],
+  [
+    'a locked binary in an array written as const in place, to finished',
+    "await finished(['tsc', '--noEmit'] as const, { cwd: '.' });\n",
+    true,
+  ],
+  [
+    'a locked binary in a parenthesized array bound as const, to finished',
+    "const argv = (['knip'] as const);\nawait finished(argv, { cwd: '.' });\n",
+    true,
+  ],
+  ['a locked binary written with a type assertion, to finished', "await finished([<string>'knip'], { cwd: '.' });\n", true],
   ['a locked binary by name to whole', "await whole(['knip'], { cwd: '.', expected: SUCCEEDS });\n", true],
   ["a command that is no locked binary, to a project's run", "await project.run(SUCCEEDS, 'git', 'init');\n", false],
   ["a resolved binary handed to process.ts' run", "import { run } from './process.ts';\nawait run([bin('jscpd')], OPTIONS);\n", true],
