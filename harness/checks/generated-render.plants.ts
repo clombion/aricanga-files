@@ -67,6 +67,7 @@ const OPENINGS: readonly (readonly [string, string, readonly CheckModule[] | str
   ['an empty id', "/** Holds X. */\n\nexport const HARNESS_ID = '';\n", notAnId("HARNESS_ID = ''")],
   ['a doc comment whose first line is blank', "/**\n *\n * Holds X.\n */\n\nexport const HARNESS_ID = 'x';\n", LISTED],
   ['an empty doc comment', "/**/\n\nexport const HARNESS_ID = 'x';\n", NO_DOC],
+  ['a doc comment of stars alone', "/***/\n\nexport const HARNESS_ID = 'x';\n", NO_DOC],
   ['the id through satisfies', "/** Holds X. */\n\nexport const HARNESS_ID: string = 'x' satisfies string;\n", LISTED],
   [
     'the id bound by a destructuring pattern',

@@ -49,7 +49,8 @@ const LINE_START = 0;
 /** The opening of a line comment. */
 const LINE_COMMENT = '//';
 
-const BLOCK_OPENING = /^\/\*+/u;
+/** A block comment's opening: its slash and stars, short of the closing star and slash, so a comment of stars alone has no text. */
+const BLOCK_OPENING = /^\/\*+(?!\/)/u;
 const BLOCK_CLOSING = /\*+\/$/u;
 const BLOCK_LINE_STAR = /^\s*\*?\s?/u;
 
