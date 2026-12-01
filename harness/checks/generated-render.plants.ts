@@ -19,11 +19,11 @@ const NO_DOC = `the check module ${PATH} opens with no doc comment stating what 
 /**
  * The refusal of a module whose declared id is no check id.
  *
- * @param {string} written - The initializer as written.
+ * @param {string} written - The declaration as written.
  * @returns {string} The refusal's words.
  */
 function notAnId(written: string): string {
-  return `the check module ${PATH} declares HARNESS_ID as ${written}: a check id is a string literal, a lower-case word of letters, digits and dashes`;
+  return `the check module ${PATH} declares HARNESS_ID in ${written}: a check id is a name initialized with a string literal or a template with no substitutions, a lower-case word of letters, digits and dashes`;
 }
 
 /** Each planted opening form: its name, its text, and the modules the list reads or its refusal's words. */
@@ -60,13 +60,20 @@ const OPENINGS: readonly (readonly [string, string, readonly CheckModule[] | str
   [
     'the id read from another name',
     "/** Holds X. */\n\nconst PLANTED = 'x';\nexport const HARNESS_ID: string = PLANTED;\n",
-    notAnId('PLANTED'),
+    notAnId('HARNESS_ID: string = PLANTED'),
   ],
-  ['an id with an uppercase letter', "/** Holds X. */\n\nexport const HARNESS_ID = 'Xid';\n", notAnId("'Xid'")],
-  ['an id with an underscore', "/** Holds X. */\n\nexport const HARNESS_ID = 'x_id';\n", notAnId("'x_id'")],
-  ['an empty id', "/** Holds X. */\n\nexport const HARNESS_ID = '';\n", notAnId("''")],
+  ['an id with an uppercase letter', "/** Holds X. */\n\nexport const HARNESS_ID = 'Xid';\n", notAnId("HARNESS_ID = 'Xid'")],
+  ['an id with an underscore', "/** Holds X. */\n\nexport const HARNESS_ID = 'x_id';\n", notAnId("HARNESS_ID = 'x_id'")],
+  ['an empty id', "/** Holds X. */\n\nexport const HARNESS_ID = '';\n", notAnId("HARNESS_ID = ''")],
   ['a doc comment whose first line is blank', "/**\n *\n * Holds X.\n */\n\nexport const HARNESS_ID = 'x';\n", LISTED],
   ['an empty doc comment', "/**/\n\nexport const HARNESS_ID = 'x';\n", NO_DOC],
+  ['the id through satisfies', "/** Holds X. */\n\nexport const HARNESS_ID: string = 'x' satisfies string;\n", LISTED],
+  [
+    'the id bound by a destructuring pattern',
+    "/** Holds X. */\n\nconst SOURCE = { HARNESS_ID: 'x' };\nconst { HARNESS_ID } = SOURCE;\n\nexport const label: string = HARNESS_ID;\n",
+    notAnId('{ HARNESS_ID } = SOURCE'),
+  ],
+  ['the id declared without an initializer', "/** Holds X. */\n\nexport declare const HARNESS_ID: 'x';\n", notAnId("HARNESS_ID: 'x'")],
 ];
 
 export { OPENINGS, PATH };

@@ -3,16 +3,18 @@
  *
  * A module is read through the harness's reader of TypeScript source (`ts-source.ts`): its id is the string literal or
  * no-substitution template a top-level `const HARNESS_ID` is initialized with (through `as const`, `satisfies` and
- * parentheses), a lower-case word of letters, digits and dashes; its summary is the first non-blank line of the first
+ * parentheses), a lower-case word of letters, digits and dashes; a top-level declaration that binds it otherwise (by a
+ * destructuring pattern, or with no initializer) is refused; its summary is the first non-blank line of the first
  * doc comment before its first statement (a line comment, a block comment or a shebang may come before it). A module
  * whose id is no such literal, or that opens with no doc comment stating what it holds, is refused, naming it. A text
  * that does not spell `HARNESS_ID` declares none and is not parsed.
  */
 
-import type { Expression, SourceFile } from './ts-source.ts';
-import { body, comments, parse } from './ts-source.ts';
+import type { Expression, Node, SourceFile } from './ts-source.ts';
+import { body, comments, nodes, parse } from './ts-source.ts';
 import {
   isAsExpression,
+  isBindingElement,
   isIdentifier,
   isNoSubstitutionTemplateLiteral,
   isParenthesizedExpression,
@@ -21,6 +23,7 @@ import {
   isVariableStatement,
 } from 'typescript/unstable/ast/is';
 import { ConfigError } from './config.ts';
+import type { VariableDeclaration } from 'typescript/unstable/ast';
 import { byCodeUnit } from './lists.ts';
 import { present } from './present.ts';
 
@@ -58,18 +61,33 @@ function unwrapped(expression: Expression): Expression {
 }
 
 /**
- * The initializers of a module's top-level `HARNESS_ID` declarations.
+ * Whether a declaration's name binds `HARNESS_ID`: the name itself, or an element of a destructuring pattern.
+ *
+ * @param {Node} name - The declaration's name.
+ * @returns {boolean} Whether it binds the id.
+ */
+function bindsId(name: Node): boolean {
+  if (isIdentifier(name)) {
+    return name.text === ID_NAME;
+  }
+  return nodes(name).some(
+    (node: Node) => isIdentifier(node) && node.text === ID_NAME && isBindingElement(node.parent) && node.parent.name === node,
+  );
+}
+
+/**
+ * A module's top-level declarations that bind `HARNESS_ID`, however they bind it.
  *
  * @param {SourceFile} file - The parsed module.
- * @returns {readonly (Expression | undefined)[]} Each declaration's initializer.
+ * @returns {readonly VariableDeclaration[]} The declarations.
  */
-function declarations(file: SourceFile): readonly (Expression | undefined)[] {
-  const found: (Expression | undefined)[] = [];
+function declarations(file: SourceFile): readonly VariableDeclaration[] {
+  const found: VariableDeclaration[] = [];
   for (const statement of file.statements) {
     if (isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (isIdentifier(declaration.name) && declaration.name.text === ID_NAME) {
-          found.push(declaration.initializer);
+        if (bindsId(declaration.name)) {
+          found.push(declaration);
         }
       }
     }
@@ -78,23 +96,23 @@ function declarations(file: SourceFile): readonly (Expression | undefined)[] {
 }
 
 /**
- * The id a module declares, if it declares one at its top level; a declaration whose value is not a check id is
- * refused.
+ * The id a module declares, if it declares one at its top level; a declaration that is not a plain name initialized
+ * with a check id (bound by a pattern, declared without an initializer, or initialized otherwise) is refused.
  *
  * @param {string} path - The module's path.
  * @param {SourceFile} file - The parsed module.
  * @returns {string | undefined} The id, or undefined for a module that declares none.
  */
 function declaredId(path: string, file: SourceFile): string | undefined {
-  const [initializer] = declarations(file);
-  if (initializer === undefined) {
+  const [declaration] = declarations(file);
+  if (declaration === undefined) {
     return undefined;
   }
-  const value = unwrapped(initializer);
-  const id = isStringLiteral(value) || isNoSubstitutionTemplateLiteral(value) ? value.text : undefined;
+  const value = isIdentifier(declaration.name) && declaration.initializer !== undefined ? unwrapped(declaration.initializer) : undefined;
+  const id = value !== undefined && (isStringLiteral(value) || isNoSubstitutionTemplateLiteral(value)) ? value.text : undefined;
   if (id === undefined || !CHECK_ID.test(id)) {
     throw new ConfigError(
-      `the check module ${path} declares ${ID_NAME} as ${value.getText(file)}: a check id is a string literal, a lower-case word of letters, digits and dashes`,
+      `the check module ${path} declares ${ID_NAME} in ${declaration.getText(file)}: a check id is a name initialized with a string literal or a template with no substitutions, a lower-case word of letters, digits and dashes`,
     );
   }
   return id;
